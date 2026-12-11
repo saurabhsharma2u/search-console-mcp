@@ -47,4 +47,59 @@ describe("detectGenAIQueriesGoogle", () => {
     const res = await detectGenAIQueriesGoogle("https://example.com/", { minImpressions: 10 });
     expect(res.queries.map(q => q.query)).toEqual(["write an outline"]);
   });
+
+  it("fetches official scope: 'generativeAi' stats (totals and topPages) alongside heuristic queries", async () => {
+    vi.mocked(queryAnalytics).mockImplementation(async (opts: any) => {
+      if (opts.scope === "generativeAi" && opts.dimensions?.length === 0) {
+        return [{ clicks: 42, impressions: 1200, ctr: 0.035 }];
+      }
+      if (opts.scope === "generativeAi" && opts.dimensions?.[0] === "page") {
+        return [
+          { keys: ["https://example.com/ai-guide"], clicks: 30, impressions: 800, ctr: 0.0375 },
+          { keys: ["https://example.com/faq"], clicks: 12, impressions: 400, ctr: 0.03 },
+        ];
+      }
+      return [{ keys: ["explain how it works"], clicks: 3, impressions: 25, ctr: 0.12, position: 4 }];
+    });
+
+    const res = await detectGenAIQueriesGoogle("https://example.com/", { type: "discover" });
+
+    expect(queryAnalytics).toHaveBeenCalledWith(expect.objectContaining({
+      scope: "generativeAi",
+      type: "discover",
+      dimensions: [],
+    }));
+    expect(queryAnalytics).toHaveBeenCalledWith(expect.objectContaining({
+      scope: "generativeAi",
+      type: "discover",
+      dimensions: ["page"],
+    }));
+    expect(res.officialStats).toEqual({
+      scope: "generativeAi",
+      searchType: "discover",
+      startDate: expect.any(String),
+      endDate: expect.any(String),
+      totals: { clicks: 42, impressions: 1200, ctr: 0.035 },
+      topPages: [
+        { page: "https://example.com/ai-guide", clicks: 30, impressions: 800, ctr: 0.0375 },
+        { page: "https://example.com/faq", clicks: 12, impressions: 400, ctr: 0.03 },
+      ],
+    });
+    expect(res.queries).toHaveLength(1);
+  });
+
+  it("gracefully records an error in officialStats if generativeAi scope fails", async () => {
+    vi.mocked(queryAnalytics).mockImplementation(async (opts: any) => {
+      if (opts.scope === "generativeAi") {
+        throw new Error("generativeAi scope unavailable before 2026-05-18");
+      }
+      return [{ keys: ["write a plan"], clicks: 1, impressions: 10, ctr: 0.1, position: 2 }];
+    });
+
+    const res = await detectGenAIQueriesGoogle("https://example.com/");
+
+    expect(res.queries).toHaveLength(1);
+    expect(res.officialStats?.error).toContain("generativeAi scope unavailable");
+    expect(res.officialStats?.totals).toEqual({ clicks: 0, impressions: 0, ctr: 0 });
+  });
 });

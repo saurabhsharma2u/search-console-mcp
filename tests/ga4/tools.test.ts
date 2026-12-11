@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { getPagePerformance } from '../../src/ga4/tools/analytics.js';
+import { getPagePerformance, getAITrafficReport } from '../../src/ga4/tools/analytics.js';
 import { getRealtimeData } from '../../src/ga4/tools/realtime.js';
 import * as clientModule from '../../src/ga4/client.js';
 
@@ -56,5 +56,73 @@ describe('GA4 Tools', () => {
 
         await getRealtimeData('123');
         expect(mockRunRealtimeReport).toHaveBeenCalled();
+    });
+
+    it('getAITrafficReport should query AI referral sources and landing pages via batchRunReports', async () => {
+        mockBatchRunReports.mockResolvedValue({
+            reports: [
+                {
+                    rows: [
+                        {
+                            dimensionValues: [{ value: 'chatgpt.com' }, { value: 'referral' }],
+                            metricValues: [{ value: '50' }, { value: '40' }, { value: '0.65' }, { value: '120' }, { value: '3' }]
+                        }
+                    ],
+                    dimensionHeaders: [{ name: 'sessionSource' }, { name: 'sessionMedium' }],
+                    metricHeaders: [
+                        { name: 'sessions' },
+                        { name: 'activeUsers' },
+                        { name: 'engagementRate' },
+                        { name: 'averageSessionDuration' },
+                        { name: 'conversions' }
+                    ]
+                },
+                {
+                    rows: [
+                        {
+                            dimensionValues: [{ value: '/docs/guide' }, { value: 'chatgpt.com' }],
+                            metricValues: [{ value: '35' }, { value: '28' }, { value: '0.7' }, { value: '2' }]
+                        }
+                    ],
+                    dimensionHeaders: [{ name: 'landingPagePlusQueryString' }, { name: 'sessionSource' }],
+                    metricHeaders: [
+                        { name: 'sessions' },
+                        { name: 'activeUsers' },
+                        { name: 'engagementRate' },
+                        { name: 'conversions' }
+                    ]
+                }
+            ]
+        });
+
+        const result = await getAITrafficReport('123', '', '');
+
+        expect(mockBatchRunReports).toHaveBeenCalledTimes(1);
+        const batchArgs = mockBatchRunReports.mock.calls[0][0];
+        expect(batchArgs.requests).toHaveLength(2);
+        expect(batchArgs.requests[0].dateRanges).toEqual([{ startDate: '28daysAgo', endDate: 'today' }]);
+        expect(batchArgs.requests[0].dimensionFilter.filter.fieldName).toBe('sessionSource');
+        expect(result.sources).toEqual([
+            {
+                sessionSource: 'chatgpt.com',
+                sessionMedium: 'referral',
+                sessions: 50,
+                activeUsers: 40,
+                engagementRate: 0.65,
+                averageSessionDuration: 120,
+                conversions: 3
+            }
+        ]);
+        expect(result.landingPages).toEqual([
+            {
+                landingPagePlusQueryString: '/docs/guide',
+                sessionSource: 'chatgpt.com',
+                sessions: 35,
+                activeUsers: 28,
+                engagementRate: 0.7,
+                conversions: 2
+            }
+        ]);
+        expect(result.note).toContain('generativeAi');
     });
 });

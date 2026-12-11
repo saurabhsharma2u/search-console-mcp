@@ -9,12 +9,12 @@
     "url": "https://github.com/saurabhsharma2u/search-console-mcp",
     "source": "github"
   },
-  "version": "2.1.4",
+  "version": "2.1.5",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "search-console-mcp",
-      "version": "2.1.4",
+      "version": "2.1.5",
       "transport": {
         "type": "stdio"
       },

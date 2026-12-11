@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { listSites } from '../src/google/tools/sites.js';
-import { getPerformanceSummary, getTopQueries, getTopPages, detectAnomalies, detectTrends } from '../src/google/tools/analytics.js';
+import { getPerformanceSummary, getTopQueries, getTopPages, detectAnomalies, detectTrends, queryAnalytics } from '../src/google/tools/analytics.js';
+import { detectGenAIQueriesGoogle } from '../src/google/tools/genai.js';
 import { inspectUrl } from '../src/google/tools/inspection.js';
 import { listSitemaps } from '../src/google/tools/sitemaps.js';
 import { healthCheck } from '../src/google/tools/sites-health.js';
@@ -118,6 +119,28 @@ async function runLiveTest() {
             console.log('✅ Indexing API Status Metadata:', JSON.stringify(statusResult, null, 2));
         } catch (e) {
             console.warn('⚠️ Step 13 Google Indexing API test skipped or failed (likely due to missing indexing API enablement, project scope mismatch, or permission limits):', (e as Error).message);
+        }
+
+        // 9. Generative AI Stats (Official scope: 'generativeAi' + Heuristic)
+        console.log('Step 14: Testing Generative AI Stats (scope: "generativeAi")...');
+        try {
+            const genAiPages = await queryAnalytics({
+                siteUrl,
+                type: 'web',
+                scope: 'generativeAi',
+                dimensions: ['page'],
+                rowLimit: 5,
+            });
+            console.log(`✅ Official generativeAi page rows: ${genAiPages.length}`);
+
+            const genAiInsights = await detectGenAIQueriesGoogle(siteUrl, { days: 28, minImpressions: 1 });
+            console.log(
+                `✅ GenAI Insights: official totals = ${JSON.stringify(genAiInsights.officialStats?.totals)}, ` +
+                `topPages = ${genAiInsights.officialStats?.topPages.length ?? 0}, ` +
+                `heuristic queries = ${genAiInsights.queries.length}\n`
+            );
+        } catch (e) {
+            console.warn('⚠️ Step 14 Generative AI Stats test failed:', (e as Error).message);
         }
 
         console.log('--- All Live Google API Tests Completed! ---');

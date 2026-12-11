@@ -59,4 +59,21 @@ describe("genai_query_insights fluent handler", () => {
     expect(parsed.google).toBeDefined();
     expect(parsed.bing).toBeDefined();
   });
+
+  it("passes search type through to Google when provided", async () => {
+    vi.mocked(googleGenAI.detectGenAIQueriesGoogle).mockClear();
+
+    await genaiQueryInsightsHandler({
+      siteUrl: "https://example.com/",
+      engine: "google",
+      type: "discover",
+    });
+
+    expect(googleGenAI.detectGenAIQueriesGoogle).toHaveBeenCalledWith("https://example.com/", {
+      days: 28,
+      minImpressions: 1,
+      includePages: false,
+      type: "discover",
+    });
+  });
 });

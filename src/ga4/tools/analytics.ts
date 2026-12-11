@@ -363,3 +363,68 @@ export async function getEcommerce(
 
     return rows;
 }
+
+const AI_REFERRAL_SOURCE_REGEX =
+    '(chatgpt\\.com|chat\\.openai\\.com|perplexity\\.ai|claude\\.ai|gemini\\.google\\.com|copilot\\.microsoft\\.com|meta\\.ai|you\\.com|phind\\.com|deepseek\\.com|grok\\.com|poe\\.com)';
+
+/**
+ * Fetches AI assistant referral traffic and landing page engagement from GA4.
+ *
+ * Note: GA4's Search Console "Generative AI pages report" (AI Overviews / AI Mode
+ * clicks & impressions) is powered by the linked GSC property and is not exposed
+ * as a separate GA4 Data API dimension; use GSC `scope: "generativeAi"` for those.
+ */
+export async function getAITrafficReport(
+    propertyId: string,
+    startDate: string,
+    endDate: string,
+    limit: number = 50,
+    accountId?: string
+) {
+    const resolvedStart = startDate && startDate.trim().length > 0 ? startDate : '28daysAgo';
+    const resolvedEnd = endDate && endDate.trim().length > 0 ? endDate : 'today';
+
+    const dimensionFilter = {
+        filter: {
+            fieldName: 'sessionSource',
+            stringFilter: {
+                matchType: 'PARTIAL_REGEXP',
+                value: AI_REFERRAL_SOURCE_REGEX,
+                caseSensitive: false
+            }
+        }
+    };
+
+    const response = await batchQueryAnalytics({
+        propertyId,
+        accountId,
+        requests: [
+            {
+                dateRanges: [{ startDate: resolvedStart, endDate: resolvedEnd }],
+                dimensions: ['sessionSource', 'sessionMedium'],
+                metrics: ['sessions', 'activeUsers', 'engagementRate', 'averageSessionDuration', 'conversions'],
+                dimensionFilter,
+                limit,
+                orderBys: [{ metric: { metricName: 'sessions' }, desc: true }]
+            },
+            {
+                dateRanges: [{ startDate: resolvedStart, endDate: resolvedEnd }],
+                dimensions: ['landingPagePlusQueryString', 'sessionSource'],
+                metrics: ['sessions', 'activeUsers', 'engagementRate', 'conversions'],
+                dimensionFilter,
+                limit,
+                orderBys: [{ metric: { metricName: 'sessions' }, desc: true }]
+            }
+        ]
+    });
+
+    const reports = response.reports || [];
+
+    return {
+        startDate: resolvedStart,
+        endDate: resolvedEnd,
+        sources: formatRows(reports[0]),
+        landingPages: formatRows(reports[1]),
+        note: "GA4 Data API tracks post-click referral traffic from AI assistants (ChatGPT, Perplexity, Claude, Gemini, Copilot, etc.). For Google's Search Console 'Generative AI pages report' (AI Overviews / AI Mode clicks & impressions), use `analytics_query` with `scope: 'generativeAi'` or `genai_query_insights`."
+    };
+}

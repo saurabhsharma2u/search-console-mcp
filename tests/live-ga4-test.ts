@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { getPagePerformance, getTrafficSources, getOrganicLandingPages, getContentPerformance, getEcommerce } from '../src/ga4/tools/analytics.js';
+import { getPagePerformance, getTrafficSources, getOrganicLandingPages, getContentPerformance, getEcommerce, getAITrafficReport } from '../src/ga4/tools/analytics.js';
 import { getUserBehavior, getAudienceSegments, getConversionFunnel } from '../src/ga4/tools/behavior.js';
 import { getRealtimeData } from '../src/ga4/tools/realtime.js';
 import { loadConfig } from '../src/common/auth/config.js';
@@ -95,6 +95,15 @@ async function runLiveTest() {
             }
         } catch (e) {
             console.log(`ℹ Ecommerce query skipped or failed (common if not enabled).\n`);
+        }
+
+        // 11. AI Assistant Referral Traffic
+        console.log('Step 10: Fetching AI Assistant Referral Traffic...');
+        try {
+            const aiTraffic = await getAITrafficReport(propertyId!, startDate, endDate, 5, accountId);
+            console.log(`✅ Success! Found ${aiTraffic.sources.length} AI referral sources and ${aiTraffic.landingPages.length} AI landing pages.\n`);
+        } catch (e) {
+            console.error('❌ Step 10 AI Traffic test failed:', (e as Error).message);
         }
 
         console.log('--- All Live GA4 API Tests Completed! ---');

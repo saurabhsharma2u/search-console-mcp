@@ -179,14 +179,16 @@ registerTool(
 // 3. Unified Search Analytics
 registerTool(
   "analytics_query",
-  "Unified search performance query replacing single-dimension tools. Supports queries, pages, countries, devices, and search appearances.",
+  "Unified search performance query replacing single-dimension tools. Supports queries, pages, countries, devices, search appearances, and Google's generativeAi scope (AI Overviews / AI Mode / Discover AI).",
   {
     siteUrl: z.string().describe("The site property URL"),
     startDate: z.string().optional().describe("Start date YYYY-MM-DD"),
     endDate: z.string().optional().describe("End date YYYY-MM-DD"),
-    dimensions: z.array(z.string()).optional().describe("Dimensions: query, page, country, device, searchAppearance, date"),
+    dimensions: z.array(z.string()).optional().describe("Dimensions: query, page, country, device, searchAppearance, date (note: query is not supported when scope='generativeAi')"),
     filters: z.array(z.any()).optional().describe("Filter objects"),
     rowLimit: z.number().optional().describe("Row limit"),
+    type: z.enum(["web", "webMultimodal", "image", "video", "news", "discover", "googleNews"]).optional().describe("Search type (default: web; generativeAi scope supports web, webMultimodal, discover)"),
+    scope: z.enum(["overall", "generativeAi"]).optional().describe("Google Search Console scope: overall (default) or generativeAi (AI Overviews, AI Mode, Discover AI; data from 2026-05-18)"),
     engine: z.enum(["google", "bing", "all"]).optional().describe("Target search engine (default: all)")
   },
   analyticsFluent.analyticsQueryHandler
@@ -222,10 +224,10 @@ registerTool(
 
 registerTool(
   "analytics_advanced",
-  "Google Analytics 4 (GA4) e-commerce, realtime metrics, user behavior, and conversion funnels.",
+  "Google Analytics 4 (GA4) e-commerce, realtime metrics, user behavior, conversion funnels, and AI assistant referral traffic.",
   {
     propertyId: z.string().describe("GA4 Property ID"),
-    metricType: z.enum(["ecommerce", "realtime", "user_behavior", "audience_segments", "conversion_funnel"]).describe("Metric type"),
+    metricType: z.enum(["ecommerce", "realtime", "user_behavior", "audience_segments", "conversion_funnel", "ai_traffic"]).describe("Metric type"),
     startDate: z.string().optional().describe("Start date YYYY-MM-DD"),
     endDate: z.string().optional().describe("End date YYYY-MM-DD")
   },
@@ -234,13 +236,14 @@ registerTool(
 
 registerTool(
   "genai_query_insights",
-  "Detect likely generative-AI / AI-Mode / conversational fanout queries across Google and Bing. Because neither search engine exposes generative-AI citation data via its public API yet, this matches heuristic patterns (prompt verbs, follow-ups, conversational phrasing) on regular query-level performance data; it is an undercount, not an official report.",
+  "Get generative-AI / AI-Mode / AI Overviews insights across Google and Bing. For Google, fetches official `scope: \"generativeAi\"` stats (clicks, impressions, CTR, top pages) alongside heuristic conversational query detection. For Bing (no public AI API yet), uses heuristic matching on query-level performance data.",
   {
     siteUrl: z.string().describe("The site property URL"),
     days: z.number().optional().describe("Lookback window in days (default: 28)"),
     engine: z.enum(["google", "bing", "all"]).optional().describe("Target search engine (default: all)"),
     includePages: z.boolean().optional().describe("Enrich matched queries with the pages they map to (default: false)"),
-    minImpressions: z.number().optional().describe("Ignore queries with fewer impressions than this (default: 1)")
+    minImpressions: z.number().optional().describe("Ignore queries with fewer impressions than this (default: 1)"),
+    type: z.enum(["web", "webMultimodal", "discover"]).optional().describe("Google search type for official generativeAi stats (default: web)")
   },
   genaiFluent.genaiQueryInsightsHandler
 );

@@ -20,12 +20,21 @@ Stop exporting CSVs. Start asking your AI agent questions about your site's traf
 
 ---
 
-## ⚡ What's New in v2.1.4
+## ⚡ What's New in v2.1.5
+
+* 🤖 **Official Google Generative AI API (`scope: "generativeAi"`)**: `genai_query_insights` and `analytics_query` now query Google Search Console's official `scope: "generativeAi"` endpoint (AI Overviews, AI Mode, and Discover AI; data from May 18, 2026) to return exact `clicks`, `impressions`, `ctr`, and `topPages` alongside heuristic query-level detection (since Google's `generativeAi` scope omits `query` and `position`). Bing retains the custom heuristic detector as Bing Webmaster Tools does not yet expose a public AI Performance API.
+* 🔍 **`analytics_query` `type` & `scope` support**: Added `type` (`"web"`, `"webMultimodal"`, `"discover"`, `"image"`, `"video"`, `"news"`, `"googleNews"`) and `scope` (`"overall" | "generativeAi"`) parameters to `analytics_query`.
+* 📊 **GA4 AI Assistant Referral Traffic (`analytics_advanced`)**: Added `metricType: "ai_traffic"` to `analytics_advanced`, reporting post-click sessions, active users, engagement rate, and conversions from AI assistants (`chatgpt.com`, `perplexity.ai`, `claude.ai`, `gemini.google.com`, `copilot.microsoft.com`, etc.) and their top landing pages.
+
+<details>
+<summary><strong>What's New in v2.1.4</strong></summary>
 
 * 🎯 **Correct-property resolution (`#110`)**: Accounts with multiple verified properties sharing one hostname (locale subfolders like `/en-gb/` + `/de-de/`, the root property, and the `sc-domain:` property) could get **analytics data silently returned for the wrong property** — whichever colliding property the resolver happened to touch first. Resolution is now exact by property type and path; bare-domain queries rank deterministically (`sc-domain:` › root), and truly ambiguous requests fail with the list of matching properties instead of guessing. *With thanks to [Alcip](https://github.com/Alcip) for the outstanding root-cause analysis in #110.*
 * 🔐 **Explicit write authorization for GSC mutation tools (`#113`)**: `sitemaps_submit`, `sitemaps_delete` and site-management calls now require an explicit webmasters write scope, offered as an inline re-authorization flow in the CLI when a tool first needs it. The server stays read-only by default at setup; you opt into write capabilities explicitly. *Credit to [chase-weiser88](https://github.com/chase-weiser88) for surfacing the missing write scope in #84.*
 * 🛡️ **SSE transport secured & deprecated (`#114`)**: SSE mode now binds to `127.0.0.1` by default (`--host=`/`MCP_HTTP_HOST` to override), requires a bearer token (`--token=`/`MCP_HTTP_TOKEN`, auto-generated if unset), never sends wildcard CORS, and rejects forged non-loopback Host headers (DNS-rebinding guard). **SSE mode is deprecated** and will be removed in the next release — prefer the default stdio transport.
 * 🪲 **`find_quick_wins` prompt typing (`#112`)**: `min_impressions` was declared as a number, but MCP clients must send prompt arguments as strings — so every use errored with `expected number, received string`. It is now string-typed and coerced internally (`1000` default preserved).
+
+</details>
 
 <details>
 <summary><strong>What's New in v2.1.2</strong></summary>
@@ -35,32 +44,7 @@ Stop exporting CSVs. Start asking your AI agent questions about your site's traf
 
 </details>
 
-<details>
-<summary><strong>What's New in v2.1.0</strong></summary>
 
-* 💰 **Google AdSense Integration**: Earnings reports, payments and account alerts via `setup --engine=adsense`. Enabling AdSense requires you to approve a separate `adsense.readonly` OAuth scope; your existing GSC, Bing, and GA4 configuration remains unchanged until you opt in.
-* 🔐 **OAuth-only AdSense auth**: The AdSense Management API supports user OAuth only — setup now validates access live and rejects unsupported service-account configs with actionable guidance. Multi-account users get explicit publisher-account selection with full pagination (>100 accounts).
-* 📊 **`adsense_report` upgrades**: Custom `startDate`/`endDate` now override preset `dateRange`s, plus a new `orderBy` parameter (`-ESTIMATED_EARNINGS`) for sorted revenue reports.
-* 🧪 **End-to-end MCP test suite**: The built server binary is now tested over stdio and SSE exactly like an MCP host would drive it — handshake, tool schemas, error envelopes, and multi-account resource behavior (11 e2e tests wired into CI).
-
-</details>
-
-<details>
-<summary><strong>What's New in v2.0.x</strong></summary>
-
-* 💰 **Google AdSense Integration**: Earnings reports, payments and account alerts via `setup --engine=adsense`. Enabling AdSense requires you to approve a separate `adsense.readonly` OAuth scope; your existing GSC, Bing, and GA4 configuration remains unchanged until you opt in.
-* 🔐 **OAuth-only AdSense auth**: The AdSense Management API supports user OAuth only — setup now validates access live and rejects unsupported service-account configs with actionable guidance. Multi-account users get explicit publisher-account selection with full pagination (>100 accounts).
-* 📊 **`adsense_report` upgrades**: Custom `startDate`/`endDate` now override preset `dateRange`s, plus a new `orderBy` parameter (`-ESTIMATED_EARNINGS`) for sorted revenue reports.
-* 🧪 **End-to-end MCP test suite**: The built server binary is now tested over stdio and SSE exactly like an MCP host would drive it — handshake, tool schemas, error envelopes, and multi-account resource behavior (11 e2e tests wired into CI).
-
-<details>
-<summary><strong>What's New in v2.0.x</strong></summary>
-
-* 📦 **MCPB One-Click Bundle Support (`.mcpb`)**: Drag and drop bundle installation for Claude Desktop.
-* ⚡ **Parallel Fetch Engine (`engine: "all"`)**: Multi-engine queries fetch Google, Bing, and GA4 concurrently with **50%+ lower latency**.
-* 🔄 **100% Backward Compatibility**: All ~96 legacy tool names continue to work seamlessly via our fallback router. [Read Backward Compatibility Guide →](https://searchconsolemcp.saurabh.app/concepts/backward-compatibility)
-
-</details>
 
 ---
 
@@ -214,7 +198,7 @@ Search Console MCP v2.0 features **7 Fluent Domain Tools** that handle all SEO, 
 | `sitemaps_list` | `siteUrl`, `feedUrl`, `engine` | Fetches sitemap status and indexing state |
 | `sitemaps_submit` | `siteUrl`, `feedUrl`, `engine` | Submits sitemaps to GSC & Bing |
 | `sitemaps_delete` | `siteUrl`, `feedUrl`, `engine` | Removes sitemaps |
-| `analytics_query` | `siteUrl`, `engine`, `dimensions`, `metrics` | Multi-engine search & GA4 analytics query |
+| `analytics_query` | `siteUrl`, `engine`, `dimensions`, `type`, `scope` | Multi-engine search analytics query (supports Google `scope: "generativeAi"`) |
 | `analytics_compare` | `mode: "period_over_period" \| "trends" \| "drop_attribution"` | Analyzes period deltas, trend shifts, and drop causes |
 | `analytics_anomalies`| `siteUrl`, `threshold` | Statistical detection of traffic spikes/drops |
 | `inspection_inspect`| `siteUrl`, `urls`, `engine` | Google URL inspection & Bing URL info |
@@ -225,7 +209,7 @@ Search Console MCP v2.0 features **7 Fluent Domain Tools** that handle all SEO, 
 | `seo_keywords_research`| `keywords`, `type: "stats" \| "related" \| "traffic"` | Keyword volumes and related keyword stats |
 | `site_health_check` | `siteUrl`, `level: "summary" \| "full" \| "crawl_issues"` | One-shot site performance & technical audit |
 | `compare_engines` | `siteUrl` | Side-by-side Google vs Bing performance breakdown |
-| `genai_query_insights` | `siteUrl`, `days`, `engine: "google" \| "bing" \| "all"`, `includePages`, `minImpressions` | Flags likely generative-AI / conversational queries (custom heuristic, no official API) |
+| `genai_query_insights` | `siteUrl`, `days`, `engine: "google" \| "bing" \| "all"`, `includePages`, `minImpressions`, `type` | Google official `generativeAi` stats (`clicks`, `impressions`, `ctr`, `topPages`) + heuristic conversational query detection (Bing heuristic-only) |
 
 ### Google AdSense Tools
 
@@ -237,14 +221,7 @@ Search Console MCP v2.0 features **7 Fluent Domain Tools** that handle all SEO, 
 
 > **Note:** `accountId` refers to the configured profile ID (e.g. `adsense_2`, as shown by `accounts_manage`), not a publisher resource name like `accounts/pub-123`.
 
-<details>
-<summary><strong>Backward Compatibility Notice (96+ Legacy Tools)</strong></summary>
 
-All legacy tool names (`bing_sites_list`, `seo_quick_wins`, `sitemaps_get`, `bing_index_now`, `indexing_submit_url`, `opportunity_matrix`, etc.) continue to work transparently via our fallback router.
-
-Read our complete [Backward Compatibility & Migration Guide →](https://searchconsolemcp.saurabh.app/concepts/backward-compatibility)
-
-</details>
 
 ---
 

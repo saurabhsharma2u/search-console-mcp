@@ -16,6 +16,8 @@ export async function analyticsQueryHandler(args: {
   dimensions?: string[];
   filters?: any[];
   rowLimit?: number;
+  type?: string;
+  scope?: "overall" | "generativeAi";
   engine?: "google" | "bing" | "all";
 }) {
   const engine = args.engine ?? "all";
@@ -26,12 +28,16 @@ export async function analyticsQueryHandler(args: {
     endDate: args.endDate,
     dimensions: dimensions,
     filters: args.filters,
-    rowLimit: args.rowLimit
+    rowLimit: args.rowLimit,
+    ...(args.type !== undefined ? { type: args.type } : {}),
+    ...(args.scope !== undefined ? { scope: args.scope } : {}),
   };
 
   const results = await executeParallel({
     google: (engine === "google" || engine === "all") ? () => googleAnalytics.queryAnalytics(queryParams) : null,
-    bing: (engine === "bing" || engine === "all") ? () => bingAnalytics.getQueryStats(args.siteUrl) : null,
+    bing: (engine === "bing" || engine === "all") && args.scope !== "generativeAi"
+      ? () => bingAnalytics.getQueryStats(args.siteUrl)
+      : null,
   });
 
   return {
@@ -130,7 +136,7 @@ export async function analyticsAnomaliesHandler(args: {
  */
 export async function analyticsAdvancedHandler(args: {
   propertyId: string;
-  metricType: "ecommerce" | "realtime" | "user_behavior" | "audience_segments" | "conversion_funnel";
+  metricType: "ecommerce" | "realtime" | "user_behavior" | "audience_segments" | "conversion_funnel" | "ai_traffic";
   startDate?: string;
   endDate?: string;
 }) {
@@ -153,6 +159,9 @@ export async function analyticsAdvancedHandler(args: {
       break;
     case "conversion_funnel":
       res = await ga4Behavior.getConversionFunnel(args.propertyId, start, end);
+      break;
+    case "ai_traffic":
+      res = await ga4Analytics.getAITrafficReport(args.propertyId, start, end);
       break;
     default:
       throw new Error(`Unsupported metricType: ${args.metricType}`);

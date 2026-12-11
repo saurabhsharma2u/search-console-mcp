@@ -45,8 +45,10 @@ export interface AnalyticsOptions {
   endDate?: string;
   /** Dimensions to group data by (e.g., 'query', 'page', 'device', 'country', 'date'). */
   dimensions?: string[];
-  /** Search type: 'web', 'image', 'video', 'news', 'discover', or 'googleNews'. Defaults to 'web'. */
+  /** Search type: 'web', 'webMultimodal', 'image', 'video', 'news', 'discover', or 'googleNews'. Defaults to 'web'. */
   type?: string;
+  /** Search scope: 'overall' (default, combined) or 'generativeAi' (AI Overviews, AI Mode, Discover AI). */
+  scope?: 'overall' | 'generativeAi';
   /** Optional filters to refine the query. */
   filters?: Array<{
     dimension: string;
@@ -191,7 +193,9 @@ export async function queryAnalytics(options: AnalyticsOptions): Promise<searchc
         return d.toISOString().split('T')[0];
       })();
 
-      const requestBody: searchconsole_v1.Schema$SearchAnalyticsQueryRequest = {
+      const requestBody: searchconsole_v1.Schema$SearchAnalyticsQueryRequest & {
+        scope?: 'overall' | 'generativeAi';
+      } = {
         startDate: resolvedStartDate,
         endDate: resolvedEndDate,
         dimensions: (options.dimensions && options.dimensions.length > 0) ? options.dimensions : undefined,
@@ -201,6 +205,10 @@ export async function queryAnalytics(options: AnalyticsOptions): Promise<searchc
 
         rowLimit: Math.min(options.rowLimit ?? options.limit ?? 1000, 25000),
       };
+
+      if (options.scope) {
+        requestBody.scope = options.scope;
+      }
 
       // Add pagination support
       if (options.startRow !== undefined && options.startRow > 0) {
