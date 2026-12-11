@@ -51,8 +51,17 @@ jobs:
         run: pnpm publish --no-git-checks --access public --provenance
 
       - name: Install mcp-publisher
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          curl -L "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_$(uname -s | tr '[:upper:]' '[:lower:]')_$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/').tar.gz" | tar xz mcp-publisher
+          OS=$(uname -s | tr '[:upper:]' '[:lower:]')
+          ARCH=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+          ASSET="mcp-publisher_${OS}_${ARCH}.tar.gz"
+          URL=$(gh api repos/modelcontextprotocol/registry/releases --jq "[.[] | .assets[] | select(.name == \"${ASSET}\")][0].browser_download_url")
+          if [ -z "$URL" ] || [ "$URL" = "null" ]; then
+            URL="https://github.com/modelcontextprotocol/registry/releases/download/v1.8.24/${ASSET}"
+          fi
+          curl -fsSL "$URL" | tar xz mcp-publisher
 
       - name: Authenticate to MCP Registry
         run: ./mcp-publisher login github-oidc
