@@ -23,10 +23,21 @@ export interface DropAttribution {
 }
 
 /**
- * Historical Google Algorithm Update dates (recent notable ones)
+ * Historical Google Algorithm Update dates (official rollout start dates).
+ *
+ * Primary source: Google Search Status Dashboard ranking history
+ * https://status.search.google.com/products/rGHU1u87FJnkP6W2GwMi/history
+ * Secondary sources: Google Search Central Blog, Search Engine Land, Search Engine Journal.
+ *
+ * Last verified: 2026-12-20.
  */
 export const ALGORITHM_UPDATES = [
     // 2022
+    { date: '2022-02-22', name: 'Page Experience Update for Desktop' },
+    { date: '2022-03-23', name: 'March 2022 Product Reviews Update' },
+    { date: '2022-05-25', name: 'May 2022 Core Update' },
+    { date: '2022-07-27', name: 'July 2022 Product Reviews Update' },
+    { date: '2022-08-25', name: 'August 2022 Helpful Content Update' },
     { date: '2022-09-12', name: 'September 2022 Core Update' },
     { date: '2022-09-20', name: 'September 2022 Product Review Update' },
     { date: '2022-10-19', name: 'October 2022 Spam Update' },
@@ -44,6 +55,7 @@ export const ALGORITHM_UPDATES = [
     { date: '2023-11-08', name: 'November 2023 Reviews Update' },
     // 2024
     { date: '2024-03-05', name: 'March 2024 Core Update' },
+    { date: '2024-03-05', name: 'March 2024 Spam Update' },
     { date: '2024-05-06', name: 'Site Reputation Abuse (Manual Actions)' },
     { date: '2024-05-14', name: 'AI Overviews Rollout' },
     { date: '2024-06-20', name: 'June 2024 Spam Update' },
@@ -57,14 +69,24 @@ export const ALGORITHM_UPDATES = [
     { date: '2025-08-26', name: 'August 2025 Spam Update' },
     { date: '2025-12-11', name: 'December 2025 Core Update' },
     // 2026
-    { date: '2026-02-05', name: 'February 2026 Discover Update' },
+    { date: '2026-02-05', name: 'February 2026 Discover Core Update' },
     { date: '2026-03-24', name: 'March 2026 Spam Update' },
     { date: '2026-03-27', name: 'March 2026 Core Update' },
-    { date: '2026-04-10', name: 'Generative AI Manipulation (Spam Policy Update)' },
+    { date: '2026-05-15', name: 'Spam Policies Extended to Generative AI Responses' },
     { date: '2026-05-21', name: 'May 2026 Core Update' },
-    { date: '2026-06-15', name: 'Back Button Hijacking (Spam Policy Update)' },
+    { date: '2026-06-15', name: 'Back Button Hijacking Spam Policy (Enforcement)' },
     { date: '2026-06-24', name: 'June 2026 Spam Update' },
     { date: '2026-08-18', name: 'August 2026 Spam Update' },
+    { date: '2026-08-30', name: 'Site Reputation Policy Update (EEA Enforcement)' },
+    { date: '2026-09-24', name: 'September 2026 Spam Update' },
+    { date: '2026-11-10', name: 'November 2026 Core Update' },
+    // Google preannounced the December 2026 core update on 2026-11-24,
+    // but the rollout actually began on 2026-12-02.
+    { date: '2026-12-02', name: 'December 2026 Core Update' },
+    { date: '2026-12-08', name: 'December 2026 Spam Update' },
+    // The January 2027 core update was preannounced on 2026-12-16 and is
+    // scheduled to roll out in January 2027. It is intentionally not listed
+    // until the rollout starts so drops aren't misattributed.
 ];
 
 /**

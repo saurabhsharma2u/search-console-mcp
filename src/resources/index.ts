@@ -12,7 +12,7 @@ export function registerMcpResources(server: McpServer): void {
     "google-algorithm-updates",
     "seo://algorithm-updates",
     {
-      description: "Comprehensive timeline of Google Search Core Updates and Spam Policy updates (2024-2026).",
+      description: "Comprehensive timeline of Google Search core, spam, and policy updates (2022 through December 2026).",
       mimeType: "application/json",
     },
     async (uri) => ({

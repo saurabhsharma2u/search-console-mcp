@@ -1,7 +1,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { mockSearchConsoleClient } from './mocks';
-import { analyzeDropAttribution, getTimeSeriesInsights } from '../src/google/tools/advanced-analytics';
+import { ALGORITHM_UPDATES, analyzeDropAttribution, getTimeSeriesInsights } from '../src/google/tools/advanced-analytics';
 import { clearAnalyticsCache } from '../src/google/tools/analytics';
 
 describe('Advanced Analytics V2 (Attribution & Time Series)', () => {
@@ -56,6 +56,34 @@ describe('Advanced Analytics V2 (Attribution & Time Series)', () => {
 
             const result = await analyzeDropAttribution('https://example.com');
             expect(result?.possibleAlgorithmUpdate).toBe('March 2025 Core Update');
+        });
+
+        it('should detect the latest tracked update (December 2026 core update)', async () => {
+            const rows = Array(20).fill({ keys: ['2026-11-XX'], clicks: 100 });
+            rows.push({ keys: ['2026-12-02'], clicks: 20 });
+
+            mockSearchConsoleClient.searchanalytics.query
+                .mockResolvedValueOnce({ data: { rows } })
+                .mockResolvedValue({ data: { rows: [] } });
+
+            const result = await analyzeDropAttribution('https://example.com');
+            expect(result?.possibleAlgorithmUpdate).toBe('December 2026 Core Update');
+        });
+    });
+
+    describe('algorithm update timeline', () => {
+        it('tracks recent 2026 updates in chronological order', () => {
+            const names = ALGORITHM_UPDATES.map(update => update.name);
+
+            expect(names).toContain('September 2026 Spam Update');
+            expect(names).toContain('November 2026 Core Update');
+            expect(names).toContain('December 2026 Core Update');
+            expect(names).toContain('December 2026 Spam Update');
+            expect(ALGORITHM_UPDATES.find(update => update.name === 'December 2026 Core Update')?.date)
+                .toBe('2026-12-02');
+
+            const dates = ALGORITHM_UPDATES.map(update => update.date);
+            expect(dates).toEqual([...dates].sort());
         });
     });
 
