@@ -1,55 +1,105 @@
 ---
 title: "Claude Desktop Prompts"
-description: "Optimized prompts for analyzing SEO in Claude."
+description: "Strategic prompts for Claude Desktop that chain the registered Search Console MCP tools and synthesize deterministic results."
 ---
 
-Claude is excellent at synthesizing the deterministic data from our MCP server into deep strategic insights.
+Claude Desktop works well for SEO analysis when the prompt forces a sequence of tool calls and a structured answer. These prompts use the registered v2.1.5 tools and current parameter names.
 
-## The "SEO Audit" Prompt
-Use this to get a comprehensive view of your site's health.
+<Note>
+  When more than one property is configured, include the exact `siteUrl` in every prompt. Do not rely on an "active site" fallback. Search Console data typically lags about three days, so pass explicit dates for period comparisons instead of assuming the current day is complete.
+</Note>
 
-```markdown
-Run a comprehensive SEO audit for https://example.com. 
-1. Use the recommendations tool to find high-level opportunities.
-2. Check for any keyword cannibalization.
-3. Compare the last 28 days to the previous period and summarize the biggest winners and losers.
-4. Provide a prioritized list of 3 actions I should take today to increase traffic.
-```
+## Full SEO health audit
 
-## The "Traffic Drop Detective" Prompt
-Use this when you notice a decline.
+Use this for a broad review that ends in a short, prioritized action list.
 
 ```markdown
-My traffic for https://example.com has dropped recently. 
-1. Use the time-series tool to find the exact date the drop started.
-2. Tell me which pages and queries saw the biggest decrease in clicks.
-3. Check the PageSpeed and Indexing status of those pages.
-4. Act as a senior SEO consultant and attribute this drop to a specific cause (e.g., technical, algorithm, or seasonality).
+Act as a senior SEO consultant. Run a full health audit for https://example.com/ using the Search Console MCP tools.
+
+1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "full". Separate Google findings from Bing findings and call out any engine-specific error.
+2. Call seo_audit for the same site and engine "all" with each of these types, one call per type:
+   - type "recommendations"
+   - type "striking_distance"
+   - type "cannibalization"
+   - type "low_ctr" with minImpressions 500
+3. Call analytics_compare with mode "period_over_period", engine "all", and explicit startDate, endDate, compareStartDate, and compareEndDate covering the last 28 complete days versus the preceding 28 days.
+4. Call compare_engines with dimension "query", the same startDate and endDate, and limit 100 to cross-check Google vs Bing disagreements.
+5. Synthesize only from the returned data. Report the three highest-impact actions, the evidence for each, the expected metric to move, and the first verification step. If a finding is only a correlation, say so.
 ```
 
-## The "Site Health Check" Prompt
-Use this to get an instant diagnostics overview.
+## Traffic drop detective
+
+Use this when traffic has fallen and you need to isolate the start date, the affected segment, and the most likely cause.
 
 ```markdown
-Run a health check across all my verified sites.
-1. Use the site health check tool to get the status of each property.
-2. For any site with "critical" or "warning" status, investigate the root cause.
-3. If there was a traffic drop, check if it correlates with a known Google algorithm update.
-4. Provide a prioritized action plan for the most affected sites.
+Act as an SEO incident analyst. Investigate the traffic drop for https://example.com/ using the Search Console MCP tools.
+
+1. Call analytics_anomalies with siteUrl "https://example.com/", engine "all", and threshold 1.5. Report the flagged dates and whether each is a drop or a spike.
+2. Call analytics_compare with mode "period_over_period", engine "all", and explicit dates for the suspected drop window and the preceding equal window.
+3. Segment the Google data with analytics_query using engine "google" and, in separate calls, dimensions ["date"], ["page"], ["device"], and ["country"]. For Bing, call analytics_query with engine "bing" to retrieve query-level rows; do not assume Google-style dimensions apply on Bing.
+4. Call inspection_inspect with siteUrl "https://example.com/", engine "all", and the three URLs with the largest click loss in urls.
+5. If GA4 is connected, call analytics_advanced with the propertyId I provide and metricType "user_behavior" to check whether engagement changed at the same time. If AI search is a suspected factor, call genai_query_insights with engine "all" and includePages true.
+
+Return a timeline, the affected pages and segments, and three ranked hypotheses. Label each as correlation or causation. Do not claim a named algorithm update caused the drop unless the data directly supports it. If you use analytics_compare with mode "drop_attribution", note that it returns trend rows only and does not attribute the drop to a device or country.
 ```
 
-## The "Google vs. Bing" Prompt
-Use this to find cross-engine opportunities.
+## Indexing and technical review
+
+Use this before a content push or after a deploy that may have changed crawlability.
 
 ```markdown
-Compare my performance on Google and Bing for https://example.com over the last 30 days.
-1. Use the compare_engines tool to see which keywords rank well on Google but poorly on Bing.
-2. Flag any keywords where I'm overly dependent on Google (85%+ click share).
-3. Identify Bing opportunities where I rank in the top 5 on Google but 10+ on Bing.
-4. Give me a prioritized list of 3 quick wins to grow my Bing traffic.
+Act as a technical SEO reviewer. Review indexing and technical health for https://example.com/.
+
+1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "summary", then call it again with level "full" only if the summary reports issues.
+2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". Flag sitemaps with errors, warnings, or no discovered URLs.
+3. Choose up to ten representative URLs and call inspection_inspect with siteUrl "https://example.com/", urls [...], and engine "all". Report indexing state, canonical selection, and crawl blockers for each URL.
+4. Call pagespeed_analyze with strategy "mobile" for the three most important templates or landing pages. Report LCP, CLS, INP, and the largest attributable diagnostics.
+5. Call schema_validate for one URL per template that should carry structured data. Report whether JSON-LD was found and whether validation returned errors.
+
+Return a table of issue, severity, affected URL, evidence, fix, and verification step. Rank by risk to indexing or revenue. Do not submit or delete anything; this is a read-only review.
 ```
 
-## Why these work well
-*   **Chained Tool Use:** These prompts encourage Claude to use multiple tools in sequence before answering.
-*   **Role Prompting:** By asking Claude to "Act as a senior SEO consultant," you improve the quality of the qualitative reasoning it adds to the quantitative data.
-*   **Structured Outputs:** Requesting a "prioritized list" forces the model to weigh different findings against each other.
+## Google vs Bing comparison
+
+Use this to find where the two engines disagree and which gaps are worth acting on.
+
+```markdown
+Act as a cross-engine search strategist. Compare Google and Bing for https://example.com/.
+
+1. Call compare_engines with siteUrl "https://example.com/", dimension "query", explicit startDate and endDate, and limit 200. Do not pass minImpressions or minClicks; the current schema does not support them.
+2. Group results by signal: bing_opportunity, google_dependency_risk, ctr_mismatch, and ranking_divergence. For each group, cite the query, Google position, Bing position, click share, and the data behind the signal.
+3. If GA4 is connected, call analytics_advanced with the propertyId I provide and metricType "user_behavior" to compare on-site engagement by device and country. Use it only as supporting context, not as ranking evidence.
+4. Recommend three Bing-side actions and three Google-side actions. For each, state the evidence, the metric that should move, and how to verify the result after the change.
+
+Use only the tools above. Do not treat a signal as proof of intent or causality.
+```
+
+## AdSense monetization review
+
+Use this when the goal is revenue rather than rankings alone.
+
+```markdown
+Act as a monetization analyst. Review AdSense performance and account health.
+
+1. Call adsense_report with explicit startDate and endDate for the last 28 complete days, dimensions ["DATE"], and orderBy "-ESTIMATED_EARNINGS". Report total earnings, the daily trend, and the best and worst days.
+2. Call adsense_report for the same dates with dimensions ["AD_UNIT_NAME"], orderBy "-ESTIMATED_EARNINGS", and rowLimit 100. Identify high-earning units and units with high impressions but low CTR or low PAGE_VIEWS_RPM.
+3. Call adsense_report for the same dates with dimensions ["COUNTRY_NAME"] and, separately, ["PLATFORM_TYPE_NAME"]. Report geography and platform RPM differences.
+4. Call adsense_payments_alerts to report outstanding balance, payment holds, and policy alerts.
+
+Return an action list ranked by revenue impact. Separate confirmed data from hypotheses, and do not recommend a layout or policy change that conflicts with an active alert.
+```
+
+## Why these work
+
+- **Chained tool calls:** each prompt requires data collection before synthesis, which reduces unsupported conclusions.
+- **Role prompting:** a named role such as incident analyst or technical reviewer focuses Claude's qualitative reasoning on the right evidence.
+- **Structured output:** requesting a table, ranked actions, and verification steps forces Claude to weigh findings instead of listing everything.
+- **Evidence requirements:** asking for the specific metric, date, URL, or signal behind each claim makes the answer auditable.
+
+## Related pages
+
+- [Built-in MCP Prompts](/prompts/built-in) — server-provided workflows and legacy-name mappings.
+- [Analytics Tools](/tools/analytics) — parameter reference for the analytics calls used above.
+- [SEO Intelligence Tools](/tools/seo-intelligence) — `seo_audit` types and thresholds.
+- [Site Health Check](/tools/site-health) — health levels and engine comparison.
+- [Troubleshooting](/getting-started/troubleshooting) — authentication, scope, and data-delay issues.

@@ -1,78 +1,103 @@
 ---
-title: "Search Console MCP"
-description: "SEO intelligence across Google Search Console, Bing Webmaster Tools, Google Analytics 4, and AdSense for AI agents."
+title: "SEO Analytics MCP Server"
+description: "Search Console MCP is an open-source Model Context Protocol server that connects Claude, Cursor, and other AI agents to Google Search Console, Bing Webmaster Tools, Google Analytics 4, and Google AdSense."
 ---
 
-# SEO IQ for AI Agents
+**Search Console MCP** is a local [Model Context Protocol](/concepts/mcp-and-seo) server that gives AI assistants direct access to **Google Search Console**, **Bing Webmaster Tools**, **Google Analytics 4**, and **Google AdSense**. Instead of exporting CSVs from four dashboards, you ask your agent questions about traffic, rankings, indexing, site health, and ad revenue in natural language.
 
 <Info>
-  **New in v2.1.0** — 💰 Google AdSense Integration (earnings reports, payments & alerts via `setup --engine=adsense`), OAuth-only AdSense auth with multi-account discovery, `orderBy` sorting for revenue reports, and a full end-to-end MCP test suite. [AdSense docs →](/tools/adsense)
+  **Current release: v2.1.5.** Query Google's official `scope: "generativeAi"` stats for AI Overviews, AI Mode, and Discover AI with `analytics_query` and `genai_query_insights`; measure post-click referrals from ChatGPT, Perplexity, Claude, Gemini, and Copilot with `analytics_advanced` (`metricType: "ai_traffic"`); and opt in explicitly to Search Console write and Indexing API scopes during setup.
 </Info>
 
-Welcome to the documentation for **Search Console MCP**. This is a bridge between the performance data of **Google Search Console**, **Bing Webmaster Tools**, **Google Analytics 4**, **Google AdSense**, and the reasoning capabilities of modern AI agents.
+## What you can do
 
-## Why MCP + SEO?
+| Capability | Primary tools | What you get |
+| --- | --- | --- |
+| Search performance | `analytics_query`, `analytics_compare`, `analytics_anomalies` | Google and Bing clicks, impressions, CTR, and position by query, page, country, device, or date |
+| SEO intelligence | `seo_audit`, `seo_keywords_research`, `schema_validate` | Striking-distance keywords, cannibalization, low-CTR pages, lost queries, brand splits, and structured-data validation |
+| Indexing and inspection | `inspection_inspect`, `indexing_submit`, `indexing_status` | URL inspection, Indexing API notifications, Bing URL submission, and IndexNow |
+| Site management | `sites_list`, `sites_manage`, `sitemaps_list`, `sitemaps_submit`, `sitemaps_delete` | Verified properties and sitemap status across search engines |
+| Analytics and revenue | `analytics_advanced`, `genai_query_insights`, `adsense_report`, `adsense_payments_alerts` | GA4 behavior, ecommerce, AI referral traffic, official Google generative-AI stats, and AdSense earnings |
+| Diagnostics and health | `site_health_check`, `compare_engines`, `diagnostics`, `get_started` | Week-over-week health reports, Google vs Bing matrices, and connection troubleshooting |
 
-In the age of AI agents, data is only as good as the tools that process it. Standard API integrations often overwhelm models with raw JSON, leading to hallucinations or missed insights.
+Browse the full reference in [Tools](/tools/analytics), or see every registered tool in the [CLI reference](/cli/commands).
 
-The **Model Context Protocol (MCP)** allows us to provide AI agents with specific, deterministic tools that perform complex SEO calculations before the model even begins to reason. This approach ensures:
+## Why it exists
 
-*   **Accuracy:** LLMs don't have to "guess" averages or trends; the tools calculate them.
-*   **Efficiency:** Agents get exactly what they need to solve a specific problem.
-*   **Confidence:** Every finding is based on standard SEO methodologies, not stochastic associations.
+Site data lives in separate silos, and raw API rows force the model to do arithmetic in its context window. Search Console MCP pushes that arithmetic into deterministic server-side code: threshold filters, weighted positions, conflict scores, benchmarks, and anomaly detection happen before results reach your agent.
 
-## Multi-Engine, Multi-Account
+- **Deterministic by design** — the server calculates metrics and rankings; the model interprets them. Learn more in [Data vs. Intelligence](/concepts/data-vs-intelligence).
+- **Multi-engine and multi-account** — connect Google, Bing, GA4, and AdSense accounts side by side and let the resolver pick the right credential per property. See [Multi-Account Support](/getting-started/multi-account).
+- **Local and private** — credentials stay on your machine, encrypted at rest, and API calls go directly from your device to Google and Microsoft. See [Trust and Security](/concepts/trust-and-security).
 
-Search Console MCP connects to **Google**, **Bing**, **GA4**, and **AdSense** in a single server. You can:
+## Quick start
 
-*   Connect multiple Google, Bing, GA4, and AdSense accounts simultaneously
-*   Compare performance across platforms side by side
-*   Let the server automatically pick the right account for each request
+```bash
+npx search-console-mcp setup
+```
 
-## Who is this for?
+The interactive setup wizard authorizes a platform, stores credentials locally, and prints the MCP client configuration. Then register the server with your client:
 
-*   **Indie Hackers & Founders:** Automate your weekly SEO reviews without hiring a consultant.
-*   **SEO Professionals:** Build custom agents that can investigate drops or find opportunities across hundreds of properties on both Google and Bing.
-*   **AI Developers:** Integrate high-quality SEO data from multiple search engines into your agents with a standardized protocol.
+```json
+{
+  "mcpServers": {
+    "search-console": {
+      "command": "npx",
+      "args": ["-y", "search-console-mcp"]
+    }
+  }
+}
+```
 
-## Core Philosophy
+Need a specific platform or a headless setup? See [Installation](/getting-started/installation) and [Authentication](/getting-started/authentication).
 
-We believe in **deterministic intelligence**. Our tools don't just "get data"; they detect cannibalization, identify striking distance keywords, and attribute traffic drops — across Google, Bing, and GA4. We provide the *brains*, you provide the *agent*.
+## Supported platforms
 
----
+| Platform | Authentication | Setup command |
+| --- | --- | --- |
+| Google Search Console | OAuth 2.0 desktop flow or service account | `setup --engine=google` |
+| Bing Webmaster Tools | API key | `setup --engine=bing` |
+| Google Analytics 4 | Service account | `setup --engine=ga4` |
+| Google AdSense | OAuth 2.0 (read-only; no service accounts) | `setup --engine=adsense` |
+| PageSpeed Insights | Optional API key for higher quota | `setup --engine=pagespeed` |
 
-## 🚀 Magic Prompts
-
-Try these prompts with your favorite AI agent (Claude, Cursor, etc.) to see the intelligence engine in action.
-
-### 🕵️ The Traffic Detective
-> "My traffic dropped this week compared to last. Use the anomaly detection and time-series tools to find exactly when the drop started and which pages are responsible."
-
-### 🎯 The "Striking Distance" Hunter
-> "Find keywords where I'm ranking in positions 8-15 but have at least 1,000 impressions. These are my best opportunities for a quick traffic boost."
-
-### ⚔️ The Cannibalization Cleaner
-> "Check for keyword cannibalization. Are there any queries where two or more of my pages are competing and splitting the traffic?"
-
-### 📊 The Weekly Executive Review
-> "Run a full SEO health check for my site. Segment the results by Brand vs. Non-Brand and give me 3 high-impact actions for next week."
-
-### 🔀 Google vs. Bing Comparison
-> "Compare my site's performance on Google and Bing for the last 30 days. Which keywords perform better on Bing that I should focus on?"
-
----
+## Explore the documentation
 
 <CardGroup cols={2}>
-  <Card title="Quick Start" icon="rocket" href="/getting-started/installation">
-    Get up and running in minutes.
+  <Card title="Installation & Setup" icon="rocket" href="/getting-started/installation">
+    Install the server, connect your first account, and verify the connection.
   </Card>
-  <Card title="Manage Accounts" icon="users" href="/getting-started/accounts">
-    Connect and manage your Google and Bing accounts.
+  <Card title="Tool Reference" icon="wrench" href="/tools/analytics">
+    Exact parameters, defaults, and return shapes for every tool.
   </Card>
-  <Card title="Concepts" icon="lightbulb" href="/concepts/mcp-and-seo">
-    Learn how we bridge the gap between data and insight.
+  <Card title="Built-in Prompts" icon="message-square" href="/prompts/built-in">
+    Fourteen workflow prompts for audits, traffic drops, and revenue reviews.
   </Card>
-  <Card title="Tools" icon="wrench" href="/tools/analytics">
-    Explore the full analytics and intelligence toolkit.
+  <Card title="Troubleshooting" icon="life-buoy" href="/getting-started/troubleshooting">
+    Diagnose zero-result queries, missing scopes, stale keys, and quota errors.
+  </Card>
+  <Card title="CLI Reference" icon="terminal" href="/cli/overview">
+    Run any registered tool from the terminal and format output as JSON, CSV, or a table.
+  </Card>
+  <Card title="Backward Compatibility" icon="arrows-rotate" href="/concepts/backward-compatibility">
+    How legacy v1 tool names continue to route to v2 fluents tools.
   </Card>
 </CardGroup>
+
+## Common questions
+
+### Is Search Console MCP read-only?
+
+Yes by default. The Google OAuth grant requests `webmasters.readonly` and `userinfo.email`. Write capabilities — sitemap and site management (`webmasters`) and the Indexing API (`indexing`) — are requested only when you explicitly select them during setup or authorize them inline from the CLI. See [Authentication](/getting-started/authentication#write-capabilities).
+
+### Which AI clients work with it?
+
+Any MCP-compatible client that supports local `stdio` servers, including Claude Desktop, Cursor, VS Code, and custom agents. SSE mode is available for legacy integrations but is deprecated and should not be used for new deployments.
+
+### Does it work with multiple Google accounts?
+
+Yes. Connect as many Google, Bing, GA4, and AdSense credentials as you need. When a tool receives a `siteUrl`, the server resolves the account that owns that property. You can also restrict an account to a subset of sites with an allowlist. See [Managing Accounts](/getting-started/accounts).
+
+### Where is my data stored?
+
+Only local configuration and credentials are stored on your machine; search performance data is fetched on demand from the platform APIs and is not sent to any developer-operated server. See the [Privacy Policy](/privacy-policy) and [Security](/security).

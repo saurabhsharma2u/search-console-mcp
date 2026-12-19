@@ -1,21 +1,47 @@
 ---
 title: "Project Philosophy"
-description: "The core principles behind search-console-mcp."
+description: "The principles behind search-console-mcp: deterministic calculations, transparent evidence, local-first security, and agent-first cross-engine design."
 ---
 
-We aren't just building a software tool; we are building a new way for humans and AI to collaborate on search engine optimization.
+Search Console MCP is a local server and CLI for search intelligence. These principles guide what the project builds, what it intentionally leaves out, and how contributions are reviewed.
 
-## 1. Determinism > Hallucinations
-We believe that AI agents are at their most powerful when they use deterministic tools. An agent should never "guess" your average position or "estimate" your traffic growth. The MCP server handles the math; the agent handles the strategy.
+## Deterministic calculations over model guesswork
 
-## 2. Explainability is a Requirement
-SEO is a high-stakes field. A single wrong recommendation can cost a company thousands of dollars in revenue. Every tool in this MCP server is designed to provide "proof" of its findings—benchmark data, statistical scores, and raw metrics.
+Tools compute rankings, CTR benchmarks, position bands, conflict scores, anomaly scores, and opportunity estimates with fixed formulas and thresholds in code. The agent interprets those results and decides what to do next; it should not have to guess at arithmetic.
 
-## 3. Agents are First-Class Citizens
-We don't design for human eyes first; we design for agentic "hands." Our tool outputs are structured to be easily parsed by LLMs, using Markdown tables and clear JSON schemas.
+Thresholds such as CTR benchmarks, `potentialClicks`, and anomaly Z-scores are **heuristics**, not platform guarantees. Tools expose thresholds as parameters where practical, return the raw inputs alongside derived values, and document defaults so results are predictable and reviewable.
 
-## 4. No "AI Slop"
-This project is strictly for **Analysis and Intelligence**. We do not include tools for automated content generation or bulk "AI optimization." We believe the most valuable use of AI in SEO is identifying *where* to focus, not mass-producing low-quality content.
+## Transparent, structured evidence
 
-## 5. Security & Privacy
-Your SEO data is one of your most valuable assets. This MCP server is designed to run locally and communicate directly with Google and Bing. We will never add telemetry or cloud-processing of your performance data.
+Every tool returns structured JSON inside the standard MCP text response, including the metrics behind a conclusion. Findings can be traced back to queries, pages, clicks, impressions, position, and the applied rule.
+
+Errors are structured too. Multi-engine tools isolate failures per engine using `executeParallel`, so a Google failure does not discard Bing results. Google write calls that lack authorization raise a typed `MissingScopeError` naming the missing capability, required scope, and resolution path rather than a generic permission failure.
+
+## Local-first and least privilege
+
+- The server runs as a local `stdio` child process started by your MCP client. There is no developer-operated backend, proxy, or telemetry service.
+- Google Search Console is read-only by default (`webmasters.readonly` plus `userinfo.email`). Write capabilities — Search Console site and sitemap management, and the Google Indexing API — are independent, explicit opt-ins.
+- Credentials are stored in the operating system keychain when available and otherwise in an encrypted, machine-bound config file with restricted permissions.
+- Outbound requests go directly to the platform APIs needed for the requested tool call.
+
+## Cross-engine and agent-first
+
+Tools span Google Search Console, Bing Webmaster Tools, Google Analytics 4, and Google AdSense, plus IndexNow submission and shared deterministic SEO logic. Where a capability exists on multiple engines, schemas, result shapes, and engine keying are kept consistent so agents can compare and compose results programmatically instead of scraping prose or HTML.
+
+## Analysis, not "AI slop"
+
+The project is built for **analysis and intelligence**: finding where to focus, explaining what changed, and surfacing technical or content issues with evidence. It intentionally does not include tools for bulk automated content generation or mass "AI optimization." Agents should spend their effort acting on reliable signals, not producing low-quality pages at scale.
+
+## Proposing changes
+
+- Open an issue or pull request in the [repository](https://github.com/saurabhsharma2u/search-console-mcp) with the problem, expected behavior, and any threshold or schema implications.
+- Follow [Adding New Tools](/contributing/adding-tools) for registration, architecture, documentation, and compatibility requirements.
+- Include deterministic tests for formulas, boundaries, and failure isolation as described in [Testing](/contributing/testing).
+- Keep changes consistent with the scope, security, and output contracts documented in the existing docs.
+
+## Related pages
+
+- [Adding New Tools](/contributing/adding-tools) — tool registration, architecture, and documentation checklist.
+- [Testing](/contributing/testing) — Vitest suites, mocking, E2E tests, and CI.
+- [Architecture](/concepts/architecture) — how transports, handlers, and platform clients fit together.
+- [Trust and Security](/concepts/trust-and-security) — credential storage, scopes, and outbound endpoints.

@@ -1,107 +1,561 @@
 ---
-title: "Commands Reference"
-description: "A complete guide to all search-console-mcp CLI commands."
+title: "CLI Commands"
+description: "Reference for running MCP tools with run, configuring platforms with setup, managing accounts and OAuth sessions, running diagnostics, and transferring AdSense grants."
 ---
 
-The CLI provides two categories of commands: **Interactive Admin Commands** (for configuration and authentication) and the **Tool Runner** (to run SEO intelligence tools).
+The `search-console-mcp` CLI has two groups of commands: the **tool runner** (`run`), which executes any registered MCP tool with the same Zod schema as the server, and **admin commands**, which configure credentials, manage accounts, and check connectivity.
 
----
+All examples use `npx search-console-mcp`. If you installed the package globally, you can use `search-console-mcp` directly. See [Installation](/getting-started/installation) for setup options.
 
-## Interactive Admin Commands
+| Command | What it does |
+| --- | --- |
+| [`run`](#run) | Execute any registered MCP tool, including legacy-only names |
+| [`setup`](#setup) | Open the setup menu, jump to one platform, print machine-readable status, or forward to `accounts` |
+| [`login`](#login) | Run the Google OAuth flow directly to add or re-authorize an account |
+| [`logout`](#logout) | Remove a local account and purge its stored OAuth tokens |
+| [`accounts`](#accounts) | List accounts, add site allowlists, and remove accounts or site boundaries |
+| [`sites`](#accounts) | Shortcut for `accounts list` |
+| [`diagnostics`](#diagnostics) | Test connectivity for every configured account |
+| [`adsense-export`](#adsense-export) | Print an AdSense refresh token and import command for a headless server |
+| [`adsense-import`](#adsense-import) | Validate and store an exported AdSense refresh token on another machine |
+| [`update`](#update) | Install the latest package version with the detected package manager |
 
-These commands manage authentication, configuration, and diagnostics.
+## `run`
 
-### `setup`
-Starts the interactive configuration wizard to connect your Google Search Console, Bing Webmaster Tools, or Google Analytics 4 accounts.
-* **What it does:** Opens a browser window for secure OAuth authorization and saves credentials.
-* **Usage:**
-  ```bash
-  npx search-console-mcp setup
-  ```
-
-### `login`
-Triggers the OAuth login flow specifically to authorize a new account.
-* **Usage:**
-  ```bash
-  npx search-console-mcp login
-  ```
-
-### `logout`
-Revokes active OAuth tokens and logs out from all connected Google accounts.
-* **Usage:**
-  ```bash
-  npx search-console-mcp logout
-  ```
-
-### `accounts`
-Manages connected search engine accounts.
-* **Subcommands:**
-  * `list`: Display all authorized Google, Bing, GA4, and AdSense accounts along with their associated sites.
-  * `add-site`: Authorize a specific site or domain for an account.
-  * `remove`: Remove a connected account.
-* **Usage:**
-  ```bash
-  npx search-console-mcp accounts list
-  npx search-console-mcp accounts remove --account=user@company.com
-  ```
-
-### `sites`
-A quick shortcut to display all verified sites across all connected accounts.
-* **Usage:**
-  ```bash
-  npx search-console-mcp sites
-  ```
-
-### `diagnostics`
-Runs diagnostic checks to troubleshoot connection errors, quota limits, and API authorization status.
-* **Usage:**
-  ```bash
-  npx search-console-mcp diagnostics
-  ```
-
-### `update`
-Triggers an automated check and updates the `search-console-mcp` package to the latest version.
-* **Usage:**
-  ```bash
-  npx search-console-mcp update
-  ```
-
----
-
-## Tool Runner Command (`run`)
-
-The `run` subcommand lets you execute any registered MCP tool.
+Executes one registered MCP tool. The CLI uses the same tool handlers and Zod schemas as MCP, parses flags into tool arguments, validates them, calls the tool, and formats the result.
 
 ### Syntax
+
 ```bash
-npx search-console-mcp run <tool_name> [options] [--format=json|csv|table]
+search-console-mcp run <tool_name> [--arg=value | --arg value] [--format=json|csv|table]
 ```
 
-### Passing Arguments
-CLI arguments correspond directly to the properties defined in each tool's Zod schema. You can pass them in two ways:
-1. **Equals sign:** `--siteUrl=https://example.com`
-2. **Space separated:** `--siteUrl https://example.com`
+With `npx`:
 
-Boolean flags can be toggled on by passing `--flag` or turned off using `--no-flag` (e.g. `--no-enabled`).
-
-### Formatting Results
-Renders tool outputs in your preferred layout:
 ```bash
-# Print as CSV
-npx search-console-mcp run sites_list --engine=google --format=csv
-
-# Print as a clean ASCII table
-npx search-console-mcp run seo_striking_distance --siteUrl=https://example.com --format=table
+npx search-console-mcp run sites_list --engine=google
 ```
 
-### Finding Tool Names & Options
-You can list all available tools or inspect options for a single tool by appending `--help`:
+### Listing tools and options
+
+`run` with no arguments, `run --help`, or `run -h` lists every registered tool with its description.
+
 ```bash
-# List all executable tools
 npx search-console-mcp run --help
+```
 
-# Show arguments for a specific tool
+`run <tool> --help` or `run <tool> -h` prints the tool description, each option name with its schema type (`string`, `number`, `boolean`, `array`, and so on), and `--format (json|csv|table)`.
+
+```bash
 npx search-console-mcp run analytics_query --help
 ```
 
-To see the detailed schemas and metrics returned by each tool, refer to the **Tools** section in the **MCP Server** tab.
+<Note>
+  Tool help is generated from the schema shape and shows types only. It does not expand enum choices or default values. Read the tool page, such as [Analytics Tools](/tools/analytics), [SEO Intelligence Tools](/tools/seo-intelligence), or [Indexing Tools](/tools/indexing), for allowed values and defaults.
+</Note>
+
+An unknown tool name prints `Unknown tool: <name>`, shows the available tools, and exits with code `1`.
+
+### Argument parsing
+
+`run` reads only arguments that start with `--`.
+
+| Form | Behavior |
+| --- | --- |
+| `--name=value` | Assigns `value` to `name` |
+| `--name value` | Consumes the next argument as the value when it does not start with `--`; otherwise `name` becomes `true` |
+| `--flag` | Sets `flag` to `true` |
+| `--no-flag` | Sets `flag` to `false` (the `--no-` prefix is recognized before coercion) |
+| `--format=json\|csv\|table` | Sets output format anywhere in the arguments; removed before schema validation |
+
+Values are coerced according to the tool's Zod schema:
+
+| Schema field | Conversion |
+| --- | --- |
+| String | Used as provided, except values that start with `{` or `[` are first parsed as JSON |
+| Number | Coerced with `Number(value)`; a non-numeric string becomes `NaN` and then fails Zod validation |
+| Boolean | `true`, `1`, `yes`, `on`, or an empty string (case-insensitive) become `true`; any other string becomes `false`. Bare `--flag` and `--no-flag` set the boolean directly |
+| Array | A value starting with `[` is parsed as a JSON array; otherwise it is split on commas, each part is trimmed, and empty parts are dropped. If JSON parsing fails, comma splitting is used |
+| Object or other | A value starting with `{` or `[` is parsed as JSON; if parsing fails, the original string is kept |
+
+Because `--no-` sets `false` for any field, `--no-includePages` is equivalent to `--includePages=false` for a boolean option.
+
+### Validation and errors
+
+After parsing, the CLI validates the arguments against the tool's Zod schema. A missing required argument, wrong type, or invalid enum value prints `Invalid arguments for <tool>:` followed by a formatted Zod error and exits with code `1`.
+
+```bash
+# Boolean option (true)
+npx search-console-mcp run genai_query_insights \
+  --siteUrl=https://example.com/ \
+  --includePages
+
+# Boolean option explicitly disabled
+npx search-console-mcp run genai_query_insights \
+  --siteUrl=https://example.com/ \
+  --no-includePages
+
+# Numeric option
+npx search-console-mcp run analytics_query \
+  --siteUrl=https://example.com/ \
+  --rowLimit=500
+
+# Array as JSON
+npx search-console-mcp run analytics_query \
+  --siteUrl=https://example.com/ \
+  --dimensions='["query","page"]'
+
+# Array as comma-separated values
+npx search-console-mcp run indexing_submit \
+  --siteUrl=https://example.com/ \
+  --urls=https://example.com/a,https://example.com/b \
+  --engine=all
+```
+
+### Output formats
+
+The CLI unwraps the first text item of the MCP tool response. If that text is valid JSON, it is parsed; otherwise it is treated as a raw string.
+
+| `--format` | Rendering |
+| --- | --- |
+| `json` (default) | Pretty-prints the unwrapped JSON; raw non-JSON text prints as-is |
+| `csv` | Uses a top-level array as rows. A non-array object becomes a single row. Nested objects and arrays are JSON-stringified into cells |
+| `table` | Renders the same row set as an ASCII grid. An empty array prints a blank line |
+
+```bash
+# Default JSON
+npx search-console-mcp run sites_list --engine=google
+
+# CSV rows from an array-returning tool
+npx search-console-mcp run diagnostics --format=csv
+
+# ASCII table
+npx search-console-mcp run diagnostics --format=table
+```
+
+<Note>
+  CSV and table output work best on tools that return a top-level array. Most analytics and audit tools return an engine-keyed object such as `{ "google": [...], "bing": [...] }`. The CLI wraps that object as one row and JSON-stringifies the nested engine arrays, so the result is one large row rather than one row per keyword or page. Use JSON for those tools unless a single-row summary is what you want.
+</Note>
+
+### Examples
+
+```bash
+# List Google Search Console properties
+npx search-console-mcp run sites_list --engine=google
+
+# Run a striking-distance audit across Google and Bing
+npx search-console-mcp run seo_audit \
+  --siteUrl=https://example.com/ \
+  --type=striking_distance \
+  --engine=all \
+  --format=table
+
+# Query daily performance for one property
+npx search-console-mcp run analytics_query \
+  --siteUrl=https://example.com/ \
+  --dimensions=date \
+  --startDate=2026-11-01 \
+  --endDate=2026-11-28 \
+  --format=json
+
+# Pass GSC filters as a JSON array
+npx search-console-mcp run analytics_query \
+  --siteUrl=https://example.com/ \
+  --dimensions='["query","page"]' \
+  --filters='[{"dimension":"country","operator":"equals","expression":"usa"}]'
+
+# Inspect multiple URLs (v2 inspection_inspect requires urls)
+npx search-console-mcp run inspection_inspect \
+  --siteUrl=https://example.com/ \
+  --urls='["https://example.com/a","https://example.com/b"]' \
+  --engine=google
+
+# Submit URLs through Google and Bing
+npx search-console-mcp run indexing_submit \
+  --siteUrl=https://example.com/ \
+  --urls=https://example.com/a,https://example.com/b \
+  --engine=all
+```
+
+<Warning>
+  `indexing_submit` defaults to `engine: "google"`. Pass `--engine=all` or `--engine=bing` to reach Bing. Google submissions require the opt-in `indexing` capability, and Google's Indexing API is officially intended for pages with `JobPosting` or `BroadcastEvent` structured data. Sitemap and site mutations require the separate `gsc_write` capability. See [Authentication](/getting-started/authentication) for write scopes.
+</Warning>
+
+### Write scopes and inline re-authorization
+
+Google write operations are separately scoped:
+
+| Capability | Scope | Used by |
+| --- | --- | --- |
+| `gsc_write` | `https://www.googleapis.com/auth/webmasters` | Sitemap submit/delete and site add/remove |
+| `indexing` | `https://www.googleapis.com/auth/indexing` | Google Indexing API submissions and status |
+
+If a `run` invocation fails with a missing-scope error, the CLI prints the error and, in an interactive terminal, offers to open Google's consent screen for the missing capability. After you consent, it saves the upgraded grant and retries the tool once.
+
+If you decline, re-authorization fails, or the command is non-interactive, the CLI prints the resolution command and exits with code `1`. Environment-based service accounts self-declare scopes per request, so a missing-scope error there indicates a Google-side permission problem rather than a stored grant gap. See [Authentication](/getting-started/authentication) and [Troubleshooting](/getting-started/troubleshooting).
+
+### Legacy tool names
+
+`run` checks the v2 registry first and then the legacy fallback router. Names that are registered in v2 always use their current schema:
+
+- `inspection_inspect` is a registered v2 tool and requires a `urls` array.
+- Legacy-only names such as `seo_quick_wins` route to their v2 equivalent (`seo_audit` with the matching arguments).
+
+See [Backward Compatibility](/concepts/backward-compatibility) for mapping rules and argument caveats.
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Help was printed, or the tool returned a successful result |
+| `1` | Invalid arguments or schema validation failure, unknown tool, a tool result with `isError: true`, an inline re-authorization that was declined or failed, or an unexpected error thrown by the tool |
+
+Tool error results are printed to stderr.
+
+## `setup`
+
+Configures one or more platforms. With no flags, it opens an interactive wizard; with `--engine`, it jumps directly to a platform flow.
+
+```bash
+npx search-console-mcp setup
+```
+
+### Interactive menu
+
+The menu shows the current connection status for each integration and lists the primary flows (Google Search Console, Google Analytics 4, Bing Webmaster Tools, Google AdSense), the advanced PageSpeed Insights option, **Run diagnostics**, and **Exit**. Choosing an already-connected integration shows its current status and asks whether to reconfigure. Selecting **Run diagnostics** runs the same checks as the `diagnostics` command and renders the results as a table.
+
+You can run `setup` repeatedly to add another platform or reconfigure an existing one. Existing accounts are matched by alias, API key, property ID, or publisher ID rather than duplicated. See [Managing Accounts](/getting-started/accounts).
+
+### Platform flows
+
+Pass `--engine=<platform>` to skip the menu:
+
+```bash
+npx search-console-mcp setup --engine=google
+npx search-console-mcp setup --engine=bing
+npx search-console-mcp setup --engine=ga4
+npx search-console-mcp setup --engine=adsense
+npx search-console-mcp setup --engine=pagespeed
+```
+
+An invalid engine value prints the valid `--engine=` options and exits with code `1`.
+
+#### Google Search Console (`--engine=google`)
+
+Choose **OAuth 2.0 desktop flow** or **Service Account**:
+
+- **OAuth (recommended):** Opens the Google consent screen in your browser. You first choose optional write capabilities — `gsc_write` and/or `indexing`. Selecting neither keeps the grant read-only. The wizard then fetches your verified Search Console properties, lets you select a site allowlist (leave empty to authorize all sites), and asks for an alias (defaults to your email). Tokens are stored in your OS keychain and the account is saved locally.
+- **Service account:** Accepts a service account JSON key path, validates the key, instructs you to add the service account email as a user in Search Console, tests the connection, offers site selection, and saves an alias and the key path.
+
+When Google is already connected, the flow shows your current verified sites and asks whether to reconfigure.
+
+<Note>
+  The OAuth write capabilities are independent. `gsc_write` grants sitemap and site management; `indexing` grants Google Indexing API access. If a CLI run later hits a missing write scope, it offers inline re-authorization and retries once. See [Authentication](/getting-started/authentication) for scopes and the Indexing API content caveat.
+</Note>
+
+#### Bing Webmaster Tools (`--engine=bing`)
+
+Prompts for a Bing Webmaster Tools API key, verifies it by fetching your sites, lets you select an optional site allowlist (leave empty for all), and saves an alias. Re-entering the same API key updates the existing account.
+
+#### Google Analytics 4 (`--engine=ga4`)
+
+Uses a service account key. If a Search Console service account key is already configured, you can reuse it; otherwise provide a new JSON key. The wizard instructs you to add the service account email to your GA4 property under **Admin → Property Access Management** with at least **Viewer** access, then select a discovered property or enter a numeric property ID. Access is verified with a one-row report before saving. GA4 OAuth setup is disabled.
+
+#### Google AdSense (`--engine=adsense`)
+
+Runs a Google OAuth flow with the read-only AdSense scope (service accounts are not supported). If your Google account has multiple publisher accounts, you select one. The wizard verifies access with a one-row earnings report. The alias defaults to `<email>-adsense`, and the publisher ID is stored as `accounts/pub-...`. Re-authorizing an already-configured publisher updates that account.
+
+#### PageSpeed Insights (`--engine=pagespeed`)
+
+Prompts for an optional PageSpeed API key, which raises the quota from roughly 100 queries per day to 25,000 queries per day. Leave the prompt empty to skip the step; the wizard reports it as skipped or cleared.
+
+When you enter a key, the wizard writes `PAGESPEED_API_KEY` to `.env` in the **current working directory** with permissions `0600` and sets it in the current process environment.
+
+<Warning>
+  If your MCP client launches the server from a different working directory, the `.env` file written by setup will not be loaded. Set `PAGESPEED_API_KEY` in the `env` block of your MCP client configuration instead. The same applies to headless or container deployments.
+</Warning>
+
+### Machine-readable status
+
+```bash
+npx search-console-mcp setup --status
+```
+
+Prints JSON to stdout without rendering the setup menu:
+
+```json
+{
+  "google": true,
+  "bing": false,
+  "ga4": true,
+  "adsense": false,
+  "pagespeed": false,
+  "accounts": [
+    {
+      "id": "google_1712345678901",
+      "alias": "marketing@example.com",
+      "engine": "google",
+      "websites": ["https://example.com/"],
+      "keyFileMissing": false
+    },
+    {
+      "id": "ga4_1712345678902",
+      "alias": "reports@example.iam.gserviceaccount.com-123456789",
+      "engine": "ga4",
+      "websites": ["123456789"],
+      "ga4PropertyId": "123456789",
+      "serviceAccountPath": "/home/me/keys/ga4.json",
+      "keyFileMissing": true
+    }
+  ]
+}
+```
+
+| Key | Meaning |
+| --- | --- |
+| `google` | At least one configured Google Search Console account |
+| `bing` | At least one Bing account or the legacy `BING_API_KEY` environment variable |
+| `ga4` | At least one configured GA4 account |
+| `adsense` | At least one configured AdSense account |
+| `pagespeed` | `PAGESPEED_API_KEY` is set in the current environment |
+| `accounts` | Local account entries with `id`, `alias`, `engine`, `websites`, and optional `ga4PropertyId`, `adsenseAccountId`, `serviceAccountPath`, and `keyFileMissing` |
+
+`websites` is `[]` when the account has no site allowlist (all sites authorized). `keyFileMissing` is `true` when a service account entry points to a path that no longer exists or cannot be read, for example after the key file is moved.
+
+<Note>
+  `--status` itself renders no setup UI. In an interactive terminal, the startup update check can prompt before the command runs, so pipe or redirect its output when you need clean JSON in a script. See [Package Updates](/cli/update).
+</Note>
+
+### Accounts passthrough
+
+`setup --accounts <args...>` and `setup accounts <args...>` forward the remaining arguments to the `accounts` CLI. If you supply no arguments, they default to `list`.
+
+```bash
+npx search-console-mcp setup --accounts list
+npx search-console-mcp setup accounts remove --account=old@example.com
+```
+
+## `login`
+
+Runs the Google OAuth 2.0 desktop flow directly, without navigating the setup menu.
+
+```bash
+npx search-console-mcp login
+```
+
+The flow prompts for optional write capabilities (default read-only; `gsc_write` and `indexing` are independent opt-ins), fetches the Google account email, lets you select a site allowlist (empty means all sites), and asks for an alias (defaults to the email). It updates or creates the matching Google account and saves tokens to your OS keychain.
+
+Use `login` when adding or re-authorizing a Google account. It is Google-only; use `setup --engine=...` for Bing, GA4, AdSense, or PageSpeed. See [Authentication](/getting-started/authentication).
+
+## `logout`
+
+Removes a local account and purges its stored OAuth tokens.
+
+```bash
+# Pass an account alias or ID, typically the Google email used as the alias
+npx search-console-mcp logout marketing@example.com
+
+# Or pass the generated account ID
+npx search-console-mcp logout google_1712345678901
+```
+
+- The account identifier is **required**.
+- It resolves the account by exact ID, then by case-insensitive alias (which is often the Google email).
+- Stored OAuth tokens are purged best-effort from the OS keychain before the local account entry is removed.
+- Without an argument, `logout` fails with a message telling you to specify an account; there is no default account logout.
+- Removing the local grant does not revoke access in your Google Account. To revoke it in Google's records, remove the app from your [Google Account third-party access page](https://myaccount.google.com/permissions).
+
+For account removal from the accounts CLI, see [`accounts remove`](#accounts-remove).
+
+## `accounts`
+
+Manages local account entries and site allowlists. `account` is an alias for `accounts`. With no subcommand, it behaves like `list`.
+
+```bash
+npx search-console-mcp accounts
+npx search-console-mcp accounts list
+npx search-console-mcp account list
+```
+
+### `accounts list`
+
+Prints JSON rows describing configured accounts and their allowed sites:
+
+```json
+{
+  "accounts": [
+    {
+      "site": "https://example.com/",
+      "account": "marketing@example.com",
+      "engine": "Google",
+      "id": "google_1712345678901"
+    },
+    {
+      "site": "[All Sites Authorized]",
+      "account": "b@example.com",
+      "engine": "Bing",
+      "id": "bing_1712345678902"
+    }
+  ]
+}
+```
+
+- `account` is the local alias and `engine` is `Google`, `Bing`, `GA4`, or `AdSense`.
+- An account with no site allowlist produces one row with `site: "[All Sites Authorized]"`.
+- When no accounts are configured, the command returns JSON with `accounts: []`, a `message` stating that no accounts are connected, a `resolution` object with setup commands, and per-platform `setup_instructions`.
+
+`npx search-console-mcp sites` is a shortcut that runs this list command.
+
+### `accounts add-site`
+
+Adds a site to an account's allowlist. Flags and positional arguments are both accepted:
+
+```bash
+npx search-console-mcp accounts add-site \
+  --account=marketing@example.com \
+  --site=https://example.com/
+
+npx search-console-mcp accounts add-site \
+  marketing@example.com \
+  https://example.com/
+```
+
+- Resolves the account by ID or case-insensitive alias.
+- Adds the site string to the account's `websites` list and persists the local configuration.
+- If the site is already present, prints a duplicate-safe success message instead of adding it again.
+- If an account currently has no allowlist (all sites), adding the first site creates an allowlist containing only that site.
+- Nothing is sent to Google or Bing; this is a local boundary and does not change platform permissions.
+- Missing arguments or an unknown account prints a JSON error with a `resolution` command.
+
+### `accounts remove`
+
+Removes an entire account or a single site boundary.
+
+```bash
+# Remove the whole account and purge its stored OAuth tokens
+npx search-console-mcp accounts remove --account=marketing@example.com
+npx search-console-mcp accounts remove marketing@example.com
+
+# Remove one exact site string from the first account that contains it
+npx search-console-mcp accounts remove --site=https://example.com/
+```
+
+- `--account` or a positional identifier removes the entire local account entry. Stored OAuth tokens are purged from the keychain first.
+- `--site` removes that exact stored string from the first local account whose `websites` list includes it. It does not remove the account or purge its tokens.
+- Missing arguments print a JSON error with the available resolutions (by account or by site).
+- An unknown account or a site not present in any allowlist prints a JSON error with a `resolution` command.
+- As with `logout`, removing an account locally does not revoke Google access on Google's side.
+
+### JSON output and errors
+
+All `accounts` subcommands print pretty-printed JSON to stdout. Errors (missing arguments, unknown account or site, unknown subcommand, config failure) are returned as JSON objects with `error`, `message`, and usually `resolution` fields. Check those fields rather than expecting a plain-text stack trace.
+
+An unknown subcommand prints a JSON error with the valid subcommands and example commands in `resolution`.
+
+## `diagnostics`
+
+Runs minimal connectivity checks for every configured account and prints the results as a JSON array.
+
+```bash
+npx search-console-mcp diagnostics
+```
+
+| Engine | Check |
+| --- | --- |
+| `google` | Lists Search Console sites and reports the accessible site count |
+| `bing` | Lists Bing Webmaster Tools sites |
+| `ga4` | Runs a one-row active-users report for today |
+| `adsense` | Runs a one-row earnings report for the last 7 days |
+| `pagespeed` | Reports that `PAGESPEED_API_KEY` is present in the environment |
+
+Each result contains `engine`, `account`, `status` (`ok` or `error`), and `message`; some checks also include a `details` object. The `pagespeed` entry is only added when `PAGESPEED_API_KEY` is set. If no accounts and no PageSpeed key are configured, the command returns a `system` / `none` error entry telling you to run setup.
+
+The same checks are available through the `diagnostics` MCP tool and `npx search-console-mcp run diagnostics --format=table`. In the setup menu, selecting **Run diagnostics** renders them as a table. See [Troubleshooting](/getting-started/troubleshooting) for what to do with failing checks.
+
+## `adsense-export`
+
+Prints the credentials and ready-to-run command needed to move an AdSense account to a headless server.
+
+```bash
+npx search-console-mcp adsense-export
+npx search-console-mcp adsense-export --account=prod-adsense
+```
+
+| Option | Required | Notes |
+| --- | --- | --- |
+| `--account=<id_or_alias>` | No | Selects a configured AdSense account when more than one exists |
+
+- Requires a configured AdSense account with a stored refresh token. If none is configured, or the stored token is missing, the command prints remediation and exits with code `1`.
+- With multiple AdSense accounts, prompts you to select one unless `--account` is provided. Pass `--account` for unattended runs.
+- Prints the refresh token, the publisher ID, and a complete `adsense-import` command to run on the server. It does not transfer anything over the network itself; it prints to the terminal.
+- If custom `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET` values are set, prints a reminder to configure the same values on the server.
+
+<Warning>
+  Treat the refresh token like a password. It grants read-only AdSense access to the publisher account until it is revoked in your Google Account's third-party access settings. Avoid pasting it into logs, screenshots, or shared terminals.
+</Warning>
+
+## `adsense-import`
+
+Validates an exported AdSense refresh token and stores it on a headless machine.
+
+```bash
+# Minimal command when the Google account has one publisher
+npx search-console-mcp adsense-import --token='<refresh_token>'
+
+# Full example with an explicit publisher and alias
+npx search-console-mcp adsense-import \
+  --token='<refresh_token>' \
+  --publisher-id='accounts/pub-0000000000000000' \
+  --alias=prod-adsense
+```
+
+| Option | Required | Notes |
+| --- | --- | --- |
+| `--token=<refresh_token>` | Yes (non-interactive) | Prompts for the token in an interactive terminal if omitted |
+| `--publisher-id=<accounts/pub-...>` | No | Auto-detected when omitted |
+| `--alias=<name>` | No | Defaults to `<email>-adsense` |
+
+- Validates the token live with Google and resolves the user email.
+- When `--publisher-id` is omitted, lists the Google account's publisher accounts. If there is one, it is used; if there are multiple in an interactive terminal, you select one; if there are multiple in a non-interactive session, the command lists the available IDs and exits with code `1`.
+- Verifies report access with a one-row `LAST_7_DAYS` estimated-earnings query.
+- Stores the refresh token encrypted on the local machine and writes an account entry with `engine: "adsense"`, the publisher ID in `adsenseAccountId`, and the alias.
+- Updates an existing AdSense account with the same publisher ID rather than creating a duplicate.
+- Requires matching `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` if the export machine used custom OAuth client values.
+- Any validation, detection, or storage failure prints an error and exits with code `1`.
+
+## `update`
+
+Installs the latest version of `search-console-mcp` using the package manager detected from the environment.
+
+```bash
+npx search-console-mcp update
+```
+
+The command runs the global install immediately without prompting, prints the command used, and on success reports completion and exits so you can restart your MCP client or run the new version. On failure it prints the manual command and exits with code `1`. The default command is not always `npm install -g`; pnpm, Bun, and Yarn are detected separately. See [Package Updates](/cli/update) for the full detection table, startup prompts, cache behavior, and agent notices.
+
+## Exit codes
+
+| Command | Non-zero exit |
+| --- | --- |
+| [`run`](#run) | Code `1` for invalid arguments, unknown tool, tool errors, declined or failed inline re-authorization, or thrown errors |
+| [`setup --engine=<invalid>`](#platform-flows) | Code `1` after printing the valid engine options |
+| [`adsense-export`](#adsense-export) | Code `1` when no account is configured, the token is missing, or export fails |
+| [`adsense-import`](#adsense-import) | Code `1` when the token is missing or invalid, publisher detection is ambiguous in a non-interactive session, verification fails, or storage fails |
+| [`update`](#update) | Code `1` when the install command fails |
+
+## Related pages
+
+- [CLI Overview](/cli/overview) — CLI concepts, parity with MCP, output formats, and quick start.
+- [Package Updates](/cli/update) — update prompts, cache, package-manager detection, and MCP notices.
+- [Installation](/getting-started/installation) — install the CLI and configure MCP clients.
+- [Authentication](/getting-started/authentication) — OAuth, service accounts, API keys, write capabilities, and headless AdSense.
+- [Managing Accounts](/getting-started/accounts) — account model, allowlists, and duplicates.
+- [Troubleshooting](/getting-started/troubleshooting) — resolve connection, scope, and quota problems.
+- [Analytics Tools](/tools/analytics), [SEO Intelligence Tools](/tools/seo-intelligence), and [Indexing Tools](/tools/indexing) — tool parameters used with `run`.
+- [Backward Compatibility](/concepts/backward-compatibility) — legacy tool names and fallback routing.
+- [Architecture](/concepts/architecture) — how the CLI and MCP server share the tool registry.
+
+## Next steps
+
+- [Package Updates](/cli/update) — learn how automatic checks and the `update` command work.
+- [CLI Overview](/cli/overview) — return to the CLI overview.

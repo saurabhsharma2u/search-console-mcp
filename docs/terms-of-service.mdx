@@ -1,47 +1,65 @@
 ---
-title: 'Terms of Service'
+title: "Terms of Service"
+description: "Terms for using search-console-mcp, an open-source local MCP server and CLI provided under the MIT License."
 ---
 
-# Terms of Service
+**Effective date:** December 20, 2026
 
-By using Search Console MCP, you agree to the following terms:
+These Terms of Service describe use of Search Console MCP, its documentation, and related project resources (the "Project"). The software is open source and distributed under the [MIT License](https://github.com/saurabhsharma2u/search-console-mcp/blob/main/LICENSE). Your rights to use, copy, modify, and distribute the software are governed by that license; if these Terms conflict with the MIT License, the MIT License governs your rights in the software.
 
----
+## Nature of the project
 
-## 1. Use of the Application
+Search Console MCP is a local MCP server and CLI that you install and run on your own machine. The project does not host or operate a Service that accesses your accounts. You connect it to third-party platforms such as Google Search Console, Bing Webmaster Tools, Google Analytics 4, Google AdSense, and PageSpeed Insights using your own credentials or service accounts. Requests are made directly between your machine and those providers.
 
-Search Console MCP is provided as a local CLI tool for accessing Google Search Console data using read-only permissions.
+## Your responsibilities
 
-You are responsible for ensuring you have proper authorization to access any Google Search Console properties associated with your account.
+By using the Project, you agree to:
 
----
+- Use it only with accounts, properties, sites, and data you are authorized to access.
+- Comply with applicable laws and with the terms, policies, quotas, and rate limits of Google, Microsoft, IndexNow, and any other provider you connect.
+- Keep API keys, service account key files, OAuth refresh tokens, and exported credentials secure, and revoke or rotate them if compromised.
+- Review permission prompts and authorize optional write capabilities — Search Console site and sitemap management and the Google Indexing API — only when you intend to use them.
+- Understand that write actions you initiate, including sitemap submission/deletion, site changes, and URL indexing requests, affect your provider properties and may be subject to provider review, delays, or rejection.
+- Review and approve actions proposed by AI agents before allowing mutations, and independently validate any recommendations before acting on them.
 
-## 2. No Warranties
+## Acceptable use
 
-The application is provided "as is" without warranties of any kind, express or implied.
+You must not use the Project to:
 
-The developer is not responsible for:
+- Access accounts, properties, or systems without authorization.
+- Violate applicable law or third-party platform terms.
+- Disrupt or overload provider APIs or circumvent usage limits or authentication controls.
+- Transmit malware or use the Project as part of an abusive or fraudulent operation.
 
-- Data inaccuracies
-- Business decisions made based on retrieved analytics
-- Service interruptions or API limitations imposed by Google
+## Third-party services and no guarantees
 
----
+The Project depends on third-party APIs that are controlled by their respective providers. Those APIs and their terms, quotas, latency, data availability, and endpoints may change or be interrupted at any time. Search Console MCP does not control those services.
 
-## 3. Limitation of Liability
+Metrics, calculations, thresholds, anomaly scores, conflict scores, opportunity estimates, and audit findings are based on provider data and project heuristics. They are not guarantees of accuracy, rankings, traffic, revenue, indexing, or other outcomes. No professional, legal, or financial advice is provided.
 
-The developer shall not be held liable for any indirect, incidental, or consequential damages arising from use of the application.
+## No warranty
 
----
+To the extent permitted by law, the Project and its software are provided **"as is" and "as available"**, without warranties of any kind, express or implied, including warranties of merchantability, fitness for a particular purpose, and non-infringement. The MIT License contains the applicable warranty disclaimer and limitation of liability for the software.
 
-## 4. Termination
+## Limitation of liability
 
-You may stop using the application at any time.
+To the extent permitted by applicable law, the project maintainers and contributors are not liable for indirect, incidental, special, consequential, or punitive damages, or for loss of profits, revenue, data, or business opportunities arising from use of or inability to use the Project, including decisions made based on its output or changes to third-party APIs. Nothing in these Terms limits rights that cannot be limited under applicable mandatory law.
 
----
+## Termination
 
-## 5. Contact
+You may stop using the Project at any time. You are responsible for removing local credentials and configuration from your machines, revoking provider access, and discontinuing any scheduled or agent-driven use you started. These Terms remain applicable to the extent required by law or by the MIT License.
 
-For questions regarding these terms:
+## Changes to these terms
 
-**Email:** saurabhsharma2u@gmail.com
+We may update these Terms as the Project evolves. Updates will be posted on this page with a new effective date. Continued use after an update constitutes acceptance of the revised Terms to the extent permitted by law.
+
+## Contact
+
+Questions about these Terms can be sent to [saurabhsharma2u@gmail.com](mailto:saurabhsharma2u@gmail.com) or raised in the [GitHub repository](https://github.com/saurabhsharma2u/search-console-mcp).
+
+## Related pages
+
+- [Privacy Policy](/privacy-policy) — data access, storage, and endpoints.
+- [Security Overview](/security) — credential handling, scopes, and reporting.
+- [Project Philosophy](/contributing/philosophy) — deterministic and local-first design principles.
+- [Trust and Security](/concepts/trust-and-security) — architecture and permission model.

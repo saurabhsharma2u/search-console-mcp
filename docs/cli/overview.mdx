@@ -1,33 +1,145 @@
 ---
 title: "CLI Overview"
-description: "Exposing MCP tools as first-class CLI commands."
+description: "Run every Search Console MCP tool from the terminal, manage accounts and authentication, and format results as JSON, CSV, or a table."
 ---
 
-The `search-console-mcp` package isn't just an MCP server — it is also a complete Command Line Interface (CLI) tool. Every single tool registered with the MCP server can be executed directly in your terminal.
+`search-console-mcp` is both a local MCP server and a command-line tool. The CLI exposes every registered MCP tool through `run`, adds configuration commands for accounts and credentials, and prints results directly in your terminal without an MCP client.
 
-## What It Is
+## What you can do with the CLI
 
-The CLI allows you to execute SEO intelligence queries, check sitemap statuses, submit URLs for indexing, and run site diagnostics directly from your command line without needing an MCP client like Claude or Cursor.
+- **Run any MCP tool directly.** `sites_list`, `analytics_query`, `seo_audit`, `indexing_submit`, `inspection_inspect`, and every other registered tool are available through `run` with the same arguments as MCP.
+- **Script and inspect results.** Output is pretty-printed JSON by default, with CSV and ASCII table rendering for list-oriented results.
+- **Configure credentials.** `setup`, `login`, `logout`, `accounts`, and the AdSense transfer commands manage local account configuration and OAuth grants.
+- **Check connectivity.** `diagnostics` tests each configured engine with a minimal read call.
+- **Support legacy names.** Older tool names that are not registered under the current schema are routed through the compatibility fallback.
 
-## How It Works
+## Install and invoke
 
-The CLI wraps the exact same code and Zod validation schemas used by the MCP server. When you run a tool through the CLI, it parses and validates your flags against the tool's parameters.
+With Node.js 18 or newer, you can run the CLI through `npx` without installing anything, or install the package globally to get the `search-console-mcp` binary on your `PATH`:
 
-### Parity with MCP
-* **Identical Features:** Any feature available to your AI agent via MCP is available to you via the CLI.
-* **Strict Validation:** If a tool requires a `siteUrl` in GSC, the CLI will enforce it and reject invalid inputs.
+```bash
+# One-off commands with npx
+npx search-console-mcp setup
+npx search-console-mcp run sites_list --engine=google
 
-## Output Formatting
+# Or install globally
+npm install -g search-console-mcp
+search-console-mcp accounts list
+```
 
-By default, CLI tools print their responses as JSON. You can customize the presentation using the `--format` flag:
+For client configuration snippets and alternative installation paths, see [Installation](/getting-started/installation).
 
-* **JSON (default):** Clean, structured JSON output (perfect for pipings or integrations).
-* **CSV:** Outputs arrays as comma-separated values (great for importing into Google Sheets or Excel).
-* **Table:** Renders data as a formatted ASCII grid table, making it highly readable.
+<Note>
+  Running the binary with no CLI command starts the **stdio MCP server** that an MCP client launches. CLI subcommands are one-shot: they run, print a result, and exit. The legacy SSE/`serve` transport is still accepted but deprecated; use stdio for new setups.
+</Note>
 
----
+## Command map
 
-## Next Steps
+| Command | Purpose |
+| --- | --- |
+| `run <tool> [options]` | Execute any registered MCP tool from the terminal |
+| `setup` | Open the configuration menu, jump to one platform with `--engine=`, inspect status, or forward to the accounts CLI |
+| `login` | Run the Google OAuth desktop flow directly to add or re-authorize a Google account |
+| `logout <account>` | Purge stored OAuth tokens and remove a local account entry |
+| `accounts` | List accounts, add site boundaries, and remove accounts or site boundaries |
+| `sites` | Shortcut for `accounts list` |
+| `diagnostics` | Test connectivity for every configured account and report PageSpeed key presence |
+| `adsense-export` / `adsense-import` | Transfer an AdSense OAuth grant to a headless server |
+| `update` | Install the latest package version with the detected package manager |
 
-* [Commands Reference](/cli/commands) — Explore all interactive subcommands and tool runners.
-* [Auto-Update](/cli/update) — Learn how the update prompt and manual update commands work.
+The full flag reference is in [CLI Commands](/cli/commands).
+
+## Quick start
+
+```bash
+# 1. Check which platforms are already configured
+npx search-console-mcp setup --status
+
+# 2. Connect a platform (the full wizard shows an interactive menu)
+npx search-console-mcp setup --engine=google
+
+# 3. Confirm the local account list
+npx search-console-mcp accounts list
+
+# 4. Run a tool
+npx search-console-mcp run sites_list --engine=all
+```
+
+## How tool execution works
+
+The CLI uses the exact same tool registry, handlers, and Zod schemas as MCP. Before a handler runs, `run` parses your flags, coerces them to the schema types, and validates the result. Invalid input fails validation and exits with code `1` instead of calling the API.
+
+```bash
+npx search-console-mcp run analytics_query \
+  --siteUrl=https://example.com/ \
+  --dimensions='["query","page"]' \
+  --engine=google \
+  --format=json
+```
+
+A few behaviors carry over from the tools themselves:
+
+- **Defaults follow the tool behavior.** For example, `indexing_submit` defaults to `engine: "google"` and `seo_keywords_research` also defaults to Google, while most analytics tools default to `"all"`. Pass `--engine=all` explicitly when you want both Google and Bing.
+- **Registered v2 names always win.** `run inspection_inspect` uses the registered v2 schema and requires a `urls` array, not the legacy singular `url`. Only names that are not registered in v2 fall back to the legacy router. See [Backward Compatibility](/concepts/backward-compatibility).
+- **Write tools need explicit scopes.** Google sitemap and site mutations require the `gsc_write` capability, and Google Indexing API calls require `indexing`. If a `run` invocation hits a missing scope, the CLI prints the error and, in an interactive terminal, offers inline Google re-authorization and retries the tool once. If you decline, or the session is non-interactive, it prints the resolution and exits `1`. See [Authentication](/getting-started/authentication) and [Troubleshooting](/getting-started/troubleshooting).
+
+## Argument syntax at a glance
+
+| Input | Example | Notes |
+| --- | --- | --- |
+| String option | `--siteUrl=https://example.com/` | Also accepts `--siteUrl https://example.com/` |
+| Number option | `--rowLimit=500` | Coerced with `Number`; non-numeric values fail Zod validation |
+| Boolean option | `--includePages`, `--no-includePages`, `--includePages=false` | Bare `--flag` is `true`; `--no-flag` is `false`; boolean fields also accept `true`, `1`, `yes`, `on`, and empty string as true |
+| Array option | `--dimensions=date,page` or `--dimensions='["date","page"]'` | Comma-separated values are trimmed and empty parts dropped; JSON arrays are parsed |
+| Object or filter array | `--filters='[{"dimension":"country","operator":"equals","expression":"usa"}]'` | Values starting with `{` or `[` are parsed as JSON; parse failures remain strings |
+| Output format | `--format=json\|csv\|table` | Recognized anywhere in the arguments and never forwarded to the tool schema |
+
+The complete parsing rules, including multi-word values and error behavior, are documented in [CLI Commands](/cli/commands#run).
+
+## Output formats
+
+Tool responses arrive as MCP text content. The CLI parses JSON text and unwraps it before formatting; non-JSON text is printed as-is.
+
+| Format | Behavior |
+| --- | --- |
+| `json` (default) | Pretty-prints the unwrapped result with two-space indentation |
+| `csv` | Writes CSV rows from a top-level array; a single object becomes one row; nested objects and arrays are JSON-stringified into cells |
+| `table` | Renders the same row layout as an ASCII grid; an empty array prints a blank line |
+
+`--format` works with every tool:
+
+```bash
+npx search-console-mcp run sites_list --engine=google --format=json
+npx search-console-mcp run diagnostics --format=table
+npx search-console-mcp run diagnostics --format=csv
+```
+
+<Note>
+  CSV and table rendering are designed for top-level arrays. Many tools return an engine-keyed object such as `{ "google": [...], "bing": [...] }`; the CLI treats that object as a single row and JSON-stringifies nested arrays. Use `--format=json` for those responses, or use a tool that returns an array (for example `diagnostics`) when you want one row per item.
+</Note>
+
+## Exit codes
+
+- `0` — the tool completed, help was printed, or the command succeeded.
+- `1` — invalid arguments or schema validation failure, unknown tool name, a tool result with `isError: true`, an inline re-authorization that was declined or failed, or an unexpected error thrown by the handler.
+
+## Updates and version notices
+
+Intermediate update checks are covered in [Package Updates](/cli/update). In short: interactive terminal sessions check for a newer version on startup and can prompt before a command runs, while CLI `run` suppresses the agent-facing version notice that the MCP server appends to tool responses.
+
+## Related pages
+
+- [CLI Commands](/cli/commands) — complete reference for `run`, `setup`, `login`, `logout`, `accounts`, `diagnostics`, and AdSense transfer.
+- [Package Updates](/cli/update) — update prompts, cache behavior, package-manager detection, and agent notices.
+- [Installation](/getting-started/installation) — install with `npx`, a global binary, or an MCPB bundle.
+- [Authentication](/getting-started/authentication) — OAuth, service accounts, API keys, and opt-in write capabilities.
+- [Managing Accounts](/getting-started/accounts) — list, restrict, and remove accounts.
+- [Troubleshooting](/getting-started/troubleshooting) — diagnose missing scopes, empty results, and credential problems.
+- [Analytics Tools](/tools/analytics), [SEO Intelligence Tools](/tools/seo-intelligence), and [Indexing Tools](/tools/indexing) — parameters and defaults for commonly run tools.
+- [Backward Compatibility](/concepts/backward-compatibility) — how legacy tool names map to v2 tools.
+- [Architecture](/concepts/architecture) — how the CLI, tool registry, and fallback router fit together.
+
+## Next steps
+
+- [CLI Commands](/cli/commands) — look up flags and examples for each command.
+- [Package Updates](/cli/update) — keep the CLI and server current.

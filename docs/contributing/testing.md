@@ -1,72 +1,67 @@
 ---
 title: "Testing"
-description: "Ensuring the integrity of our SEO tools."
+description: "How to run, write, and lint tests for search-console-mcp with Vitest, E2E suites, live scripts, and CI."
 ---
 
-Reliability is the core of this project. Any new tool or logic must be accompanied by tests that verify its deterministic output.
+Reliability depends on deterministic, repeatable tests. Any new tool, formula, or transport change should include tests that cover its behavior, boundaries, and failure modes.
 
-## Test Suite
+## Test commands
 
-We use **Vitest** for our unit and integration tests.
+The project uses **Vitest**. Use `pnpm` to match the committed lockfile and CI.
 
-### Running Tests
-To run the unit and integration tests:
+| Command | What it does |
+| --- | --- |
+| `pnpm test` | Unit and integration tests: `vitest run --exclude 'tests/e2e/**'` |
+| `pnpm build` | TypeScript build (`tsc`) |
+| `pnpm test:e2e` | Builds, then runs `vitest run tests/e2e` |
+| `pnpm test:all` | Runs `pnpm test` followed by `pnpm test:e2e` |
+| `pnpm exec vitest run --coverage --exclude 'tests/e2e/**'` | Unit/integration tests with coverage (the command used in CI) |
+| `pnpm docs` | Generates TypeDoc API docs; not a test command |
 
-```bash
-npm test
-```
+Live integration scripts hit real provider APIs against configured accounts:
 
-To run the full suite, including end-to-end tests:
+- `pnpm test:live:google`, `test:live:bing`, `test:live:ga4`, `test:live:common`, `test:live:adsense`
+- `pnpm test:live` runs all of them in sequence
 
-```bash
-npm run test:all
-```
+These scripts require configured credentials, are not part of CI, and should be used carefully, preferably with read-only operations.
 
-### End-to-End Tests
+## End-to-end tests
 
-The `tests/e2e/` directory contains true end-to-end tests that spawn the **built server binary** (`dist/index.js`) as a child process and speak the MCP protocol to it with a real client — exactly like Claude or Cursor do:
+`tests/e2e/` exercises the built server (`dist/index.js`) over real transports:
 
-- `stdio.e2e.test.ts` — initialize handshake, `tools/list`, prompts/resources listing, tool calls (`get_started`, unconfigured error paths), schema-validation errors, unknown tools.
-- `sse.e2e.test.ts` — boots the server in HTTP/SSE mode (`serve --transport=sse`) and checks `/health` plus session rejection.
+- `stdio.e2e.test.ts` spawns the server as a child process and speaks MCP over stdio: initialize handshake, `tools/list`, prompts and resources listing, tool calls such as `get_started` and unconfigured error paths, schema-validation errors, and unknown tools.
+- `sse.e2e.test.ts` boots the server in HTTP/SSE mode and checks `/health` plus session rejection.
 
-The spawned servers run fully isolated (throwaway `HOME`, no `.env`, no credentials), so they are deterministic and never touch real accounts.
+Spawned servers use an isolated throwaway `HOME` and no `.env` or real credentials, so runs are deterministic and never touch real accounts. `pnpm test:e2e` builds first. If you run tests in an environment where your real home directory has configured accounts or credentials, use an isolated `HOME` so local configuration cannot bleed into test runs.
 
-```bash
-npm run test:e2e   # builds first, then runs the e2e suite
-npm run test:all   # unit + e2e
-```
+## Writing tests
 
-CI runs both suites on every pull request.
+Prefer focused unit and integration tests and mock all network boundaries.
 
-### Writing a Tool Test
-When testing an SEO tool, focus on verifying the math and the filtering logic.
+- **Mock clients and `fetch`:** use `vi.mock` or injectable mocks as existing tests do for Google APIs, Bing, AdSense, Indexing, and PageSpeed so tests never depend on live network access or quota.
+- **Call handlers with explicit arguments:** pass site URLs, dates, engines, and thresholds directly instead of relying on environment variables or persisted accounts.
+- **Test deterministic boundaries:** assert exact threshold edges — inclusive versus strict comparisons such as `impressions > min`, position bands like 8–15, CTR benchmark cutoffs, conflict-score formulas, and default limits.
+- **Test failure isolation:** verify that a failing engine in `executeParallel` yields `{ error: ... }` under its key while the other engine still returns data.
+- **Test error translation:** verify insufficient-scope responses become structured errors with the expected capability and scope.
+- **Test schema validation:** check rejected invalid inputs and accepted defaults, including CLI argument parsing patterns used in `tests/cli.test.ts` and `runCli` tests.
+- **Test auth and storage logic** with temporary directories and mocks around keychain/config access; never write tests that assume the developer's real `~/.search-console-mcp-config.enc`.
 
-```typescript
-import { findStrikingDistance } from '../src/tools/seo-insights';
+Keep tests deterministic and independent of execution order. Tests must never print, commit, or rely on real secrets; CI requires no provider credentials for `pnpm test` or `pnpm test:e2e`.
 
-describe('findStrikingDistance', () => {
-  it('should only return keywords in positions 8-15', async () => {
-    // Mock GSC data...
-    const result = await findStrikingDistance(mockSite, { limit: 10 });
-    
-    result.forEach(item => {
-      expect(item.position).toBeGreaterThanOrEqual(8);
-      expect(item.position).toBeLessThanOrEqual(15);
-    });
-  });
-});
-```
+To inspect real provider responses during development, use a mocked fixture captured separately rather than adding network calls to the standard suite.
 
-## Mocking Google Data
+## CI workflow
 
-We prefer using mock data for standard unit tests to avoid hitting API rate limits during CI/CD. Check `tests/mocks.ts` for existing search performance mocks.
+`.github/workflows/ci.yml` runs on pushes and pull requests targeting `main` and `master`:
 
-## CI/CD Workflow
+- **Test matrix** on Node `22.x` and `24.x` with pnpm 11: `pnpm install --frozen-lockfile`, `pnpm run build`, `pnpm test`, and `pnpm test:e2e`. On Node `24.x` it also runs `pnpm exec vitest run --coverage --exclude 'tests/e2e/**'`.
+- **Lint/type check** on Node `24.x`: `pnpm exec tsc --noEmit` (there is no separate `pnpm lint` script).
 
-Every pull request triggers our GitHub Actions CI, which:
-1.  Installs dependencies.
-2.  Builds the project.
-3.  Runs the test suite.
-4.  Generates a coverage report.
+Coverage is generated on Node 24, but there is no enforced percentage threshold gate. Tests must pass on both Node versions.
 
-Please ensure your changes do not decrease the overall project test coverage.
+## Related pages
+
+- [Adding New Tools](/contributing/adding-tools) — registration, schemas, and test expectations for new tools.
+- [Project Philosophy](/contributing/philosophy) — deterministic design principles.
+- [Troubleshooting](/getting-started/troubleshooting) — diagnosing setup and runtime issues.
+- [Architecture](/concepts/architecture) — how the pieces under test fit together.

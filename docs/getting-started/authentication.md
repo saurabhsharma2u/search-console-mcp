@@ -1,225 +1,171 @@
 ---
 title: "Authentication"
-description: "Authentication for Google Search Console and Bing Webmaster Tools."
+description: "Connect Google Search Console, Bing Webmaster Tools, Google Analytics 4, Google AdSense, and PageSpeed Insights. Covers OAuth, service accounts, API keys, optional write scopes, and headless servers."
 ---
 
-To use this MCP server, you must authenticate with the Google Search Console API. We recommend the **Secure Desktop Flow**, which uses your local machine's keychain and hardware-bound encryption to store tokens safely.
+Search Console MCP supports one credential type per platform: **OAuth 2.0** for Google Search Console and AdSense, a **service account** for Google Analytics 4, an **API key** for Bing Webmaster Tools, and an optional API key for PageSpeed Insights. Google Search Console also supports service accounts for server environments.
 
-## 1. OAuth 2.0 Desktop Flow (Recommended)
-
-This method allows you to log in with your Google account via a browser, just like any other desktop application.
-
-### Security Features
-- **System Keychain**: Tokens are stored in your OS's native credential manager (macOS Keychain, Windows Credential Manager, Linux Secret Service).
-- **Hardware-Bound Encryption**: Fallback storage uses AES-256-GCM with a key derived from your unique machine ID. Tokens cannot be decrypted on other devices.
-- **Multi-Account Support**: Easily switch between multiple Google accounts.
-
-### How to Login
-
-Run the following command in your terminal:
+Before you start, choose the platform you want to connect and run its setup flow:
 
 ```bash
-npx search-console-mcp setup
+npx search-console-mcp setup --engine=google    # Google Search Console
+npx search-console-mcp setup --engine=bing      # Bing Webmaster Tools
+npx search-console-mcp setup --engine=ga4       # Google Analytics 4
+npx search-console-mcp setup --engine=adsense   # Google AdSense
+npx search-console-mcp setup --engine=pagespeed # PageSpeed Insights API key
 ```
 
-1.  A local secure server will start.
-2.  Your browser will open to the Google Authorization page.
-3.  Grant access to your Search Console data.
-4.  The CLI will automatically fetch your email and securely store your credentials.
+Running `npx search-console-mcp setup` with no flag opens an interactive menu for all five integrations. You can run setup repeatedly to add more accounts.
 
-### Logout & Management
+## Credential storage
 
-You can manage your sessions directly from the CLI:
+Regardless of platform, credentials are stored locally and are never sent to a developer-operated server:
+
+- **OAuth tokens** are kept in your OS keychain when available (macOS Keychain, Windows Credential Manager, Linux Secret Service).
+- **Account configuration** is saved to `~/.search-console-mcp-config.enc` with `0600` permissions, encrypted using AES-256-GCM. The encryption key is derived with `scrypt` from your machine ID and user identifier, so the file cannot be decrypted on a different machine.
+- **Legacy credentials** from older versions are detected and migrated automatically: `~/.search-console-mcp-tokens.enc`, `~/.search-console-mcp-tokens.json`, `GOOGLE_APPLICATION_CREDENTIALS`, `GOOGLE_CLIENT_EMAIL` + `GOOGLE_PRIVATE_KEY`, and `BING_API_KEY`.
+
+## Google Search Console
+
+### Option A: OAuth 2.0 desktop flow (recommended)
 
 ```bash
-# Logout of the default account
-npx search-console-mcp logout
-
-# Logout of a specific account by email
-npx search-console-mcp logout user@gmail.com
+npx search-console-mcp setup --engine=google
 ```
 
----
+1. A local callback server starts and your browser opens the Google consent screen. On a headless machine with no browser, the CLI prints the authorization URL and SSH port-forward instructions instead.
+2. Approve the scopes. The default grant is **read-only**:
+   - `https://www.googleapis.com/auth/webmasters.readonly` — search analytics, URL inspection, sitemap listing, site listing.
+   - `https://www.googleapis.com/auth/userinfo.email` — identifies the Google account email.
+3. The CLI fetches your verified Search Console properties and lets you select which sites this account may access. Leave the selection empty to authorize **all sites**.
+4. Enter an alias (defaults to your email). The account is saved and tokens are stored in your OS keychain.
 
-## 2. Service Account (Advanced / Headless)
+### Write capabilities
 
-For server-side environments or automated tasks where interactive login isn't possible, you can use a Google Cloud Service Account.
+Write access is opt-in and granular. During OAuth setup, the wizard asks which write capabilities you want. Select none to stay read-only.
 
-### Step 1: Create a Service Account
-1.  Go to the [Google Cloud Console](https://console.cloud.google.com/).
-2.  Create a new project (or select an existing one).
-3.  Go to **IAM & Admin** > **Service Accounts**.
-4.  Click **Create Service Account**.
-5.  Give it a name (e.g., `seo-agent`) and click **Create and Continue**.
-6.  Click **Done**.
+| Capability | Google scope | Grants |
+| --- | --- | --- |
+| Sitemap & site management | `https://www.googleapis.com/auth/webmasters` | `sitemaps_submit`, `sitemaps_delete`, and `sites_manage` add/delete |
+| URL indexing | `https://www.googleapis.com/auth/indexing` | `indexing_submit` and `indexing_status` with `type: "status"` through the Google Indexing API |
 
-### Step 2: Generate a JSON Key
-1.  In the Service Accounts list, click on your new account.
-2.  Select the **Keys** tab.
-3.  Click **Add Key** > **Create new key**.
-4.  Select **JSON** and click **Create**.
-5.  A JSON file will download to your computer. **Keep this file secure.**
+`accounts_manage` only edits the local account allowlist and does not use a Google scope. The two write capabilities are independent; selecting one does not grant the other. If a write tool is called without the required scope, the server returns a structured `MissingScopeError` with the missing capability and scope. When you run the tool through the CLI, the CLI offers an inline re-authorization flow and retries once after consent.
 
-### Step 3: Grant Access in Search Console
-You must give your Service Account permission to see your data:
-1.  Open the [Google Search Console](https://search.google.com/search-console).
-2.  Go to **Settings** > **Users and permissions**.
-3.  Click **Add User**.
-4.  Enter the **Service Account Email** (e.g., `seo-agent@your-project.iam.gserviceaccount.com`).
-5.  Select Permissions (Full or Restricted) and click **Add**.
+<Warning>
+  Google's Indexing API is officially supported for pages with **JobPosting** or **BroadcastEvent** structured data. Submissions for other content types may be ignored by Google. For ordinary pages, prefer sitemaps and internal linking.
+</Warning>
 
-### Step 4: Configure the Server
-Set the `GOOGLE_APPLICATION_CREDENTIALS` environment variable to point to your key file:
+### Option B: Service account (advanced / headless)
+
+Use a service account for unattended servers or CI where interactive browser consent is not possible.
+
+1. In the [Google Cloud Console](https://console.cloud.google.com/), enable the **Google Search Console API** and create a service account.
+2. Create a JSON key for the service account and keep it secure.
+3. In [Google Search Console](https://search.google.com/search-console), open **Settings → Users and permissions → Add user**, enter the service account email, and choose **Full** (for write operations) or **Restricted** (read-only) access.
+4. Configure credentials using either method:
+   - **Saved locally:** run `npx search-console-mcp setup --engine=google`, choose the service account option, and enter the JSON key path.
+   - **Environment variable:** set `GOOGLE_APPLICATION_CREDENTIALS=/path/to/key.json`, or set both `GOOGLE_CLIENT_EMAIL` and `GOOGLE_PRIVATE_KEY`.
+5. Verify with `npx search-console-mcp setup --status` or `npx search-console-mcp diagnostics`.
+
+Service account keys are referenced, not duplicated. If the JSON file is moved or deleted, setup status marks the account with `keyFileMissing: true` and the setup menu shows **key file missing**. Re-run `setup --engine=google` to provide the key again.
+
+### Logging out
+
+`logout` requires an account email, alias, or account ID. It deletes the stored OAuth tokens and removes the local account entry.
 
 ```bash
-export GOOGLE_APPLICATION_CREDENTIALS="/path/to/your/key.json"
+# Find the account ID or alias
+npx search-console-mcp accounts list
+
+# Log out a specific Google account by email, alias, or account ID
+npx search-console-mcp logout user@example.com
 ```
 
----
+To revoke the grant on Google's side as well, remove access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
 
-## 3. Bing Webmaster Tools (API Key)
+## Bing Webmaster Tools
 
-To access Bing data, you simply need an API Key.
+Bing uses an API key rather than OAuth.
 
-### Step 1: Get Your API Key
-1.  Go to [Bing Webmaster Tools Settings](https://www.bing.com/webmasters/settings/api).
-2.  Log in with your Microsoft account.
-3.  Click **Generate API Key**.
-4.  Copy the key.
+1. Open [Bing Webmaster Tools API settings](https://www.bing.com/webmasters/settings/api) and generate or copy your API key.
+2. Run `npx search-console-mcp setup --engine=bing` and paste the key. The wizard verifies the key, fetches your Bing sites, and lets you restrict the account to selected sites (empty selection means all sites).
+3. Alternatively, set the `BING_API_KEY` environment variable in your MCP client configuration. The server detects it as a legacy-style account automatically.
 
-### Step 2: Configure the Client
-You can configure the Bing API Key in your MCP client configuration using the `BING_API_KEY` environment variable.
+Bing accounts are used by `analytics_query`, `sitemaps_list`, `compare_engines`, `site_health_check`, `indexing_submit` (Bing URL submission and IndexNow), `indexing_status` (`type: "quota"`), and the Bing branch of `seo_audit` and `seo_keywords_research`.
 
-**Example for Claude Desktop:**
-```json
-{
-  "mcpServers": {
-    "search-console": {
-      "command": "npx",
-      "args": ["-y", "search-console-mcp"],
-      "env": {
-        "BING_API_KEY": "YOUR_BING_API_KEY"
-      }
-    }
-  }
-}
-```
+## Google Analytics 4
 
-### Setup Wizard support
-Alternatively, run `npx search-console-mcp setup` and choose Option 3 to configure your Bing API Key interactively.
+GA4 integration uses a service account. The OAuth flow is disabled while the shared OAuth client is not verified for the `analytics.readonly` scope.
 
----
+1. Run `npx search-console-mcp setup --engine=ga4`.
+2. If a Search Console service account key is already configured, setup offers to reuse it; otherwise provide a service account JSON key.
+3. Add the service account email to your GA4 property under **Admin → Property access management** with at least the **Viewer** role.
+4. Select the property from the discovered list, or enter its numeric property ID manually. Setup validates access with a one-row query before saving.
 
-## 4. Google Analytics 4 (Service Account)
+The service account is granted `https://www.googleapis.com/auth/analytics.readonly`.
 
-GA4 integration currently requires a Service Account for the most reliable connection.
+## Google AdSense
 
-### Step 1: Automated Setup
+AdSense accepts **user-authorized OAuth 2.0 only**; service accounts are not supported by the AdSense Management API.
 
-Run the setup wizard with the GA4 flag:
+1. Run `npx search-console-mcp setup --engine=adsense`.
+2. Approve the read-only scope `https://www.googleapis.com/auth/adsense.readonly` (plus `userinfo.email`).
+3. If your Google account has multiple publisher accounts, choose one. Setup validates the selection with a one-row earnings query.
+4. The alias defaults to `<email>-adsense`. The publisher account is stored as `accounts/pub-...`.
+
+### Headless AdSense deployment
+
+AdSense OAuth grants cannot simply be copied between machines because the config file is machine-encrypted. Transfer the refresh token explicitly:
 
 ```bash
-npx search-console-mcp setup --engine=ga4
+# 1. On a machine with a browser (after setup --engine=adsense)
+npx search-console-mcp adsense-export
+
+# Optional: choose an account by ID or alias
+npx search-console-mcp adsense-export --account=<id_or_alias>
+
+# 2. On the headless server, run the printed command
+npx search-console-mcp adsense-import \
+  --token='<refresh_token>' \
+  --publisher-id='accounts/pub-...'
+
+# Optional alias for the imported account
+npx search-console-mcp adsense-import --token='...' --publisher-id='...' --alias='prod-adsense'
 ```
 
-### Step 2: Granting Property Access
+`adsense-import` validates the token with Google, detects or verifies the publisher account, stores the token encrypted locally, and refreshes it automatically. Treat the refresh token like a password; it grants read-only AdSense access until revoked in your Google Account's third-party access settings.
 
-Just like Search Console, you must add your Service Account email to your GA4 property:
-1.  Open [Google Analytics](https://analytics.google.com/).
-2.  Go to **Admin** > **Property Settings** > **Property Access Management**.
-3.  Click the blue **+** button > **Add users**.
-4.  Enter the **Service Account Email**.
-5.  Select the **Viewer** role (minimum) and click **Add**.
+## PageSpeed Insights
 
----
+PageSpeed tools work without configuration on Google's free tier (roughly 100 queries per day). For higher volume, create an API key in the [Google Cloud Console credentials page](https://console.cloud.google.com/apis/credentials) and enable the **PageSpeed Insights API**.
 
-## 5. Google AdSense (OAuth)
+| Setup | Approximate daily quota |
+| --- | --- |
+| No API key | ~100 queries/day |
+| With `PAGESPEED_API_KEY` | 25,000 queries/day |
 
-The AdSense Management API supports **user-authorized OAuth 2.0 only** — service accounts are not accepted.
+Configure the key with either method:
 
-### Step 1: Automated Setup
+- Run `npx search-console-mcp setup --engine=pagespeed`. The wizard writes `PAGESPEED_API_KEY` to `.env` in the current working directory with `0600` permissions and sets it for the current process.
+- Set `PAGESPEED_API_KEY` in the `env` block of your MCP client configuration. This is required when your client launches the server from a different working directory.
 
-Run the setup wizard with the AdSense flag:
+When the free tier is rate-limited, `pagespeed_analyze` returns an actionable error recommending `PAGESPEED_API_KEY`.
 
-```bash
-npx search-console-mcp setup --engine=adsense
-```
+## Environment variables reference
 
-### Step 2: Consent & Account Selection
+| Variable | Platform | Purpose |
+| --- | --- | --- |
+| `GOOGLE_APPLICATION_CREDENTIALS` | GSC / GA4 | Path to a service account JSON key |
+| `GOOGLE_CLIENT_EMAIL` + `GOOGLE_PRIVATE_KEY` | GSC | Service account credentials via JWT fields |
+| `BING_API_KEY` | Bing | Bing Webmaster Tools API key |
+| `PAGESPEED_API_KEY` | PageSpeed | Optional API key for the 25,000/day quota |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | OAuth | Optional override for the bundled OAuth client (must match on both machines when using `adsense-export`/`adsense-import`) |
+| `MCP_HTTP_TOKEN` | SSE | Bearer token for deprecated SSE transport |
+| `MCP_HTTP_HOST` | SSE | Bind host for SSE (default `127.0.0.1`) |
+| `MCP_HTTP_ALLOWED_ORIGINS` | SSE | Comma-separated allowed origins |
 
-1.  Approve the read-only `adsense.readonly` scope in the browser window.
-2.  If your Google account has multiple publisher accounts, select the one to connect.
-3.  Setup runs a live validation query before saving — you'll see **Connection successful!** when done.
+## Next steps
 
-<Info>
-  Enabling AdSense requires this separate consent step; your existing GSC, Bing, and GA4 configuration is never touched until you opt in.
-</Info>
-
-### Headless servers (Docker, CI, VPS)
-
-AdSense cannot use service accounts, and config files are machine-encrypted — credentials can't be copied between machines. Instead, authorize once on any machine with a browser and transfer the grant:
-
-1.  **On your laptop** (after `setup --engine=adsense`):
-
-    ```bash
-    npx search-console-mcp adsense-export
-    ```
-
-    This prints a ready-to-run `adsense-import` command containing the refresh token and publisher ID.
-
-2.  **On your server**:
-
-    ```bash
-    npx search-console-mcp adsense-import --token='...' --publisher-id='accounts/pub-...'
-    ```
-
-The token is validated live against Google before being stored, then saved encrypted on the server and refreshed automatically — no browser needed again.
-
-<Tip>
-  If you connect over SSH, you can also authorize directly on the server: when no browser is detected, `setup` prints the authorization URL plus port-forward instructions (`ssh -L 3000:localhost:3000 user@server`) instead of failing. This works for all engines.
-</Tip>
-
-Full parameter reference: [Google AdSense Tools](/tools/adsense).
-
----
-
-## 6. PageSpeed Insights (Optional API Key)
-
-PageSpeed tools (`pagespeed_analyze`, `pagespeed_core_web_vitals`, `analytics_pagespeed_correlation`) work **without any configuration** using Google's free tier.
-
-For heavy usage (batch audits, automated monitoring), you can provide an API key to increase quotas.
-
-| Scenario | Daily Limit | Rate Limit |
-|---|---|---|
-| No API key (default) | ~100 queries/day | ~1 query/sec |
-| With API key | 25,000 queries/day | ~4 queries/sec |
-
-### Step 1: Create an API Key
-1.  Go to the [Google Cloud Console — Credentials](https://console.cloud.google.com/apis/credentials).
-2.  Click **Create Credentials** > **API key**.
-3.  Copy the generated key.
-
-### Step 2: Enable the API
-1.  In the same GCP project, go to **APIs & Services** > **Library**.
-2.  Search for **PageSpeed Insights API**.
-3.  Click **Enable**.
-
-### Step 3: Configure
-Set the `PAGESPEED_API_KEY` environment variable in your MCP client or `.env` file:
-
-```bash
-export PAGESPEED_API_KEY="your-api-key-here"
-```
-
-<Tip>
-  This key is optional. Without it, all PageSpeed tools still work — just at lower rate limits.
-</Tip>
-
----
-
-## What's Next?
-
-Once you're authenticated, you can manage your accounts and connect additional ones:
-
-- [Managing Accounts](/getting-started/accounts) — List, remove, and restrict accounts from the CLI.
-- [Multi-Account Support](/getting-started/multi-account) — Connect multiple Google and Bing accounts and let the server pick the right one automatically.
+- [Managing Accounts](/getting-started/accounts) — restrict, list, and remove accounts.
+- [Multi-Account Support](/getting-started/multi-account) — let the server resolve the right account per property.
+- [Troubleshooting](/getting-started/troubleshooting) — fix scope errors, missing key files, and empty results.

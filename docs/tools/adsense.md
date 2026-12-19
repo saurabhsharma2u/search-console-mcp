@@ -1,89 +1,187 @@
 ---
 title: "Google AdSense"
-description: "Connect your AdSense revenue data so your AI agent can correlate earnings with search performance."
+description: "Connect Google AdSense to query earnings, ad performance, payments, and policy alerts alongside your search data."
 ---
 
-The **Google AdSense** integration closes the loop between traffic and money. Your AI agent can pull earnings, impressions, clicks, CTR, and RPM directly from AdSense and combine them with GSC/Bing/GA4 analysis — no dashboard hopping required.
+The Google AdSense integration gives your agent read-only access to earnings, dimensions, payments, and account alerts so it can correlate monetization with search performance.
 
-## Core Capabilities
+| Tool | Purpose |
+| --- | --- |
+| `adsense_accounts` | List configured AdSense profiles or discover publisher accounts accessible to the authorized Google user |
+| `adsense_report` | Earnings and performance report with dimensions, metrics, sorting, and row limits |
+| `adsense_payments_alerts` | Outstanding payments and active account alerts |
 
-### Accounts
+## Setup and authentication
 
-*   `adsense_accounts`: List configured publisher accounts, or discover every publisher ID your Google account can access (`mode: "discover"`).
-
-### Reports
-
-*   `adsense_report`: Earnings & performance reports with dimension breakdowns, metric selection, custom sort order, and row limits.
-
-### Payments & Policy
-
-*   `adsense_payments_alerts`: Outstanding payment balances plus active account alerts (policy issues, payment holds).
-
----
-
-## `adsense_report` Parameters
-
-| Parameter | Values | Notes |
-|---|---|---|
-| `dateRange` | `TODAY`, `YESTERDAY`, `THIS_WEEK`, `LAST_WEEK`, `THIS_MONTH`, `LAST_MONTH`, `LAST_7_DAYS`, `LAST_30_DAYS` | Default: `LAST_7_DAYS` |
-| `startDate` / `endDate` | `YYYY-MM-DD` | Custom range — **overrides `dateRange`** when either is provided |
-| `dimensions` | `DATE`, `WEEK`, `MONTH`, `DOMAIN_NAME`, `COUNTRY_NAME`, `PLATFORM_TYPE_NAME`, `AD_UNIT_ID`, `AD_UNIT_NAME`, `CUSTOM_CHANNEL_ID`, `CUSTOM_CHANNEL_NAME`, `PRODUCT_NAME`, `PRODUCT_CODE`, `URL_CHANNEL_ID` | Breakdown dimensions |
-| `metrics` | `ESTIMATED_EARNINGS`, `PAGE_VIEWS`, `IMPRESSIONS`, `CLICKS`, `PAGE_VIEWS_CTR`, `PAGE_VIEWS_RPM`, `IMPRESSIONS_CTR`, `IMPRESSIONS_RPM` | Default: earnings, page views, impressions, clicks, RPM |
-| `orderBy` | `+METRIC` ascending, `-METRIC` descending | e.g. `-ESTIMATED_EARNINGS` for top-earning first |
-| `rowLimit` | up to `200` | Default: `100` |
-| `accountId` | configured profile ID | See note below |
-
-<Info>
-  **accountId semantics:** `accountId` refers to the configured profile ID shown by `accounts_manage` (e.g. `adsense_2`) — not a publisher resource name like `accounts/pub-123`. With a single configured account you can omit it entirely.
-</Info>
-
----
-
-## Setup & Authentication
-
-AdSense uses **user-authorized OAuth 2.0 only** — the AdSense Management API does not support service accounts.
-
-1.  **Run Setup**: `npx search-console-mcp setup --engine=adsense`
-2.  **Consent**: Approve the read-only `adsense.readonly` scope in the browser window.
-3.  **Account Selection**: If your Google account has multiple publisher accounts, pick one from the list. Setup runs a live validation query before saving.
-
-### Headless servers
-
-The AdSense Management API does not support service accounts and config files are machine-encrypted, so use the export/import pair to move an OAuth grant to a server:
+AdSense uses **user-authorized OAuth 2.0 only**. The AdSense Management API does not support service accounts. Setup requests the read-only scope `https://www.googleapis.com/auth/adsense.readonly` plus `userinfo.email`.
 
 ```bash
-# On any machine with a browser (after setup):
-npx search-console-mcp adsense-export
-
-# On the headless server:
-npx search-console-mcp adsense-import --token='...' --publisher-id='accounts/pub-...'
+npx search-console-mcp setup --engine=adsense
 ```
 
-`adsense-import` validates the token live, auto-detects the publisher ID when omitted, and stores everything encrypted on the target machine. Over SSH, `setup --engine=adsense` also works directly — it prints the authorization URL plus `ssh -L 3000:localhost:3000` forwarding instructions when no browser is available.
+Setup lists the publisher accounts available to the Google user, lets you select one, and validates access with a one-row `ESTIMATED_EARNINGS` report query before saving. The default account alias is `<email>-adsense`. The selected publisher ID is stored in the local profile as `accounts/pub-...`.
 
-<Info>
-  **Existing configurations are untouched.** Enabling AdSense requires a separate consent step; GSC, Bing, and GA4 users never need to re-authenticate until they opt in.
-</Info>
+<Note>
+  `accountId` in these tools is the local profile ID (for example `adsense_1712345678901`), not the publisher resource name `accounts/pub-...`. When more than one AdSense profile is configured, pass `accountId` to reports and payments/alerts calls.
+</Note>
 
----
+### Headless deployment
 
-## MCP Resources & Prompts
+The local config file is encrypted per machine, so credentials cannot simply be copied to a server. Move the OAuth grant with the export/import pair:
 
-The integration also registers native MCP resources and guided prompts:
+```bash
+# On a machine with a browser (after setup)
+npx search-console-mcp adsense-export
+# Optional: choose a specific profile
+npx search-console-mcp adsense-export --account=<id_or_alias>
 
-*   `seo://adsense/accounts` — configured publisher accounts
-*   `seo://adsense/payments` — live balances and alerts for every configured account, keyed by account ID
-*   `adsense_earnings_review` — prompt walking your agent through daily trend, top domains, balance, and alerts
-*   `adsense_monetization_audit` — prompt for finding underperforming ad units and geography/platform RPM gaps
+# On the server
+npx search-console-mcp adsense-import \
+  --token='...' \
+  --publisher-id='accounts/pub-...' \
+  --alias='optional-alias'
+```
 
----
+`adsense-export` prints the refresh token, publisher ID, and a ready-to-run import command. `adsense-import` validates the token live, auto-detects the publisher ID when omitted (in non-interactive shells it errors if multiple publishers are found), verifies report access with a one-row query, and stores the token encrypted.
 
-## Example Prompts
+<Warning>
+  Treat the AdSense refresh token like a password: it grants read-only AdSense access until revoked in your Google Account. If you override `GOOGLE_CLIENT_ID` or `GOOGLE_CLIENT_SECRET`, set the same values on both machines.
+</Warning>
+
+## `adsense_accounts`
+
+| Parameter | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `accountId` | string | Optional | Local configured profile ID to filter or resolve against |
+| `mode` | `"configured" \| "discover"` | `"configured"` | `discover` lists every publisher account the authorized user can access |
+
+- **`configured`** returns an array of configured AdSense profiles with `id`, `alias`, `publisherId`, and `siteUrl` (same value as `publisherId`).
+- **`discover`** calls the AdSense `accounts.list` API through the configured OAuth client and returns an array with `name` (for example `accounts/pub-...`), `publisherId`, `displayName`, `state`, `timeZone`, and `premium`.
+
+<Note>
+  Discovery still requires a configured AdSense profile (or an `accountId` that resolves to one) to supply the OAuth client. It is not usable with no AdSense profile configured. If multiple profiles are configured, pass `accountId` here as well.
+</Note>
+
+```json
+{ "mode": "configured" }
+```
+
+## `adsense_report`
+
+### Parameters
+
+| Parameter | Type | Default | Notes |
+| --- | --- | --- | --- |
+| `accountId` | string | Optional | Local profile ID; required when multiple AdSense profiles are configured |
+| `dateRange` | enum | `"LAST_7_DAYS"` | `TODAY`, `YESTERDAY`, `THIS_WEEK`, `LAST_WEEK`, `THIS_MONTH`, `LAST_MONTH`, `LAST_7_DAYS`, or `LAST_30_DAYS` |
+| `startDate` / `endDate` | `YYYY-MM-DD` | None | Custom dates; both are required when either is supplied, and they override `dateRange` |
+| `dimensions` | string array | None | See dimension values below |
+| `metrics` | string array | `ESTIMATED_EARNINGS`, `PAGE_VIEWS`, `IMPRESSIONS`, `CLICKS`, `PAGE_VIEWS_RPM` | See metric values below |
+| `rowLimit` | number | `100` | Clamped to a maximum of `200` |
+| `orderBy` | string | None | `+METRIC` ascending or `-METRIC` descending, for example `-ESTIMATED_EARNINGS`; use a metric included in the report |
+
+**Dimensions:** `DATE`, `WEEK`, `MONTH`, `DOMAIN_NAME`, `COUNTRY_NAME`, `PLATFORM_TYPE_NAME`, `AD_UNIT_ID`, `AD_UNIT_NAME`, `CUSTOM_CHANNEL_ID`, `CUSTOM_CHANNEL_NAME`, `PRODUCT_NAME`, `PRODUCT_CODE`, `URL_CHANNEL_ID`.
+
+**Metrics:** `ESTIMATED_EARNINGS`, `PAGE_VIEWS`, `IMPRESSIONS`, `CLICKS`, `PAGE_VIEWS_CTR`, `PAGE_VIEWS_RPM`, `IMPRESSIONS_CTR`, `IMPRESSIONS_RPM`.
+
+Custom dates are validated as `YYYY-MM-DD`. When custom dates are used, the request is sent as `dateRange: "CUSTOM"` and the returned `dateRange` is `"CUSTOM"` with `startDate` and `endDate` included.
+
+### Output
+
+```json
+{
+  "publisherId": "accounts/pub-0000000000000000",
+  "dateRange": "LAST_7_DAYS",
+  "headers": ["DATE", "ESTIMATED_EARNINGS", "PAGE_VIEWS"],
+  "rows": [
+    ["2026-12-10", "12.34", "4200"],
+    ["2026-12-11", "15.67", "5100"]
+  ],
+  "totals": ["27.01", "9300"],
+  "averages": ["13.50", "4650"]
+}
+```
+
+`rows` are arrays of cell values aligned to `headers`. `totals` and `averages` are included when Google returns them. `startDate` and `endDate` are present only for custom date ranges.
+
+```json
+{
+  "accountId": "adsense_1712345678901",
+  "dateRange": "LAST_30_DAYS",
+  "dimensions": ["DATE"],
+  "metrics": ["ESTIMATED_EARNINGS", "PAGE_VIEWS", "IMPRESSIONS", "CLICKS", "PAGE_VIEWS_RPM"],
+  "orderBy": "-ESTIMATED_EARNINGS",
+  "rowLimit": 30
+}
+```
+
+```json
+{
+  "dateRange": "THIS_MONTH",
+  "dimensions": ["COUNTRY_NAME"],
+  "metrics": ["ESTIMATED_EARNINGS", "IMPRESSIONS", "PAGE_VIEWS_RPM"],
+  "orderBy": "-ESTIMATED_EARNINGS",
+  "rowLimit": 50
+}
+```
+
+## `adsense_payments_alerts`
+
+Takes an optional `accountId` and fetches payments and alerts in parallel for the resolved account.
+
+```json
+{
+  "payments": [
+    { "id": "accounts/pub-0000000000000000/payments/payment-1", "date": "2026-11-30", "amount": "123.45" }
+  ],
+  "alerts": [
+    { "id": "accounts/pub-0000000000000000/alerts/alert-1", "type": "POLICY_VIOLATION", "severity": "WARNING", "message": "..." }
+  ]
+}
+```
+
+- `payments` items include `id`, optional `date`, and `amount`.
+- `alerts` items include `id`, `type`, `severity`, and `message`.
+
+```json
+{}
+```
+
+Use this tool to check outstanding balances and active policy or payment-hold alerts before investigating earnings changes.
+
+## MCP resources
+
+| Resource | Returns |
+| --- | --- |
+| `seo://adsense/accounts` | `{ count, accounts: [{ id, alias, publisherId }] }` for configured profiles |
+| `seo://adsense/payments` | Live payments and alerts for every configured AdSense account, keyed by local account ID; per-account failures appear as `{ error }` under that key |
+
+If no AdSense account is configured, the payments resource returns an error payload.
+
+## Built-in prompts
+
+| Prompt | Default `date_range` | Focus |
+| --- | --- | --- |
+| `adsense_earnings_review` | `"last 28 days"` | Daily earnings trend, top domains, payments, and alerts |
+| `adsense_monetization_audit` | `"last 30 days"` | Ad unit, platform, and country monetization efficiency |
+
+See [Built-in Prompts](/prompts/built-in) for the full prompt catalog.
+
+## Example prompts
 
 > "How much did I earn from AdSense in the last 30 days, and which day was best?"
 
-> "Break down my AdSense earnings by domain for this month. Which site drives the most revenue?"
+> "Break down my AdSense earnings by country for this month. Where are my RPM gaps largest?"
 
 > "List any active AdSense policy alerts or pending payments."
 
-> "Which ad units have high impressions but low RPM? Use `adsense_monetization_audit`."
+> "Which ad units have high impressions but low CTR or low page RPM?"
+
+## Related pages
+
+- [Analytics Tools](/tools/analytics) — combine AdSense revenue with search and GA4 data.
+- [GA4 Setup](/tools/ga4) — connect on-site behavior and conversion data.
+- [Authentication](/getting-started/authentication) — scope details and credential storage.
+- [Accounts](/getting-started/accounts) — account profiles and CLI management.
+- [Backward Compatibility](/concepts/backward-compatibility) — legacy tool names and routing.
+- [Troubleshooting](/getting-started/troubleshooting) — AdSense and authentication issues.

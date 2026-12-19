@@ -1,80 +1,72 @@
 ---
-title: 'Privacy Policy'
+title: "Privacy Policy"
+description: "How search-console-mcp handles data, credentials, local storage, and requests to Google, Microsoft, IndexNow, and npm."
 ---
 
-# Privacy Policy
+**Effective date:** December 20, 2026
 
-**Effective Date:** 2026-02-01
+Search Console MCP is an open-source local MCP server and CLI distributed under the MIT License. It runs on your machine and connects directly to search and advertising platform APIs using credentials you provide. The project does not operate a hosted service or backend that receives your account or performance data, and it contains no developer telemetry or analytics collection. The source code is available in the [repository](https://github.com/saurabhsharma2u/search-console-mcp).
 
-Search Console MCP is a local command-line (CLI) tool that connects to a user’s Google Search Console and Bing Webmaster Tools accounts to retrieve performance data.
+## Data and credentials accessed
 
----
+Search Console MCP accesses only the platforms you configure:
 
-## 1. Data Access
+- **Google Search Console (OAuth 2.0 or service account):** by default requests `https://www.googleapis.com/auth/webmasters.readonly` and `https://www.googleapis.com/auth/userinfo.email`. Optional write capabilities are requested only if you explicitly select and authorize them during setup: `https://www.googleapis.com/auth/webmasters` for sitemap submission/deletion and site add/delete, and `https://www.googleapis.com/auth/indexing` for the Google Indexing API.
+- **Bing Webmaster Tools:** an API key you provide, for example through `BING_API_KEY`.
+- **Google Analytics 4:** a service account granted `https://www.googleapis.com/auth/analytics.readonly`.
+- **Google AdSense:** OAuth 2.0 only (service accounts are not supported by the AdSense Management API), requesting `https://www.googleapis.com/auth/adsense.readonly` and `userinfo.email`.
+- **PageSpeed Insights:** an optional `PAGESPEED_API_KEY`.
+- **Custom Google OAuth client (optional):** you may supply your own client through `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
 
-Search Console MCP requests the following Google OAuth scope:
+This provides access to the data needed to fulfill your requests, such as search performance metrics, verified sites, sitemaps, URL inspection and indexing status, URL submissions, crawl and site health data, GA4 reports, AdSense earnings, reports, payments and alerts, PageSpeed/CrUX results, and the account email used to identify a linked account. Data is used only to execute the tool calls you or your MCP client request.
 
-- `https://www.googleapis.com/auth/webmasters.readonly` (Google)
-- `BING_API_KEY` Environment Variable (Bing)
+## Local storage
 
-This provides **read-only access** to Google Search Console and Bing Webmaster Tools data.
+Your data and credentials stay on your machine:
 
-The application:
-- Does not request write access.
-- Does not modify Search Console data.
-- Does not access unrelated Google services.
+- Search data is processed in memory for the current request (plus short-lived caches such as GA4 report caching) and is not uploaded to any developer-controlled server.
+- Account configuration and non-OAuth secrets are stored in `~/.search-console-mcp-config.enc`, encrypted with AES-256-GCM using a key derived from machine and user information, with file mode `0600`.
+- OAuth tokens are stored in your operating system keychain when available (macOS Keychain, Windows Credential Manager, Linux Secret Service), with encrypted config storage as a fallback.
+- Environment variables or a local `.env` file may hold API keys such as `BING_API_KEY` and `PAGESPEED_API_KEY`. When the setup wizard writes `PAGESPEED_API_KEY`, it does so to `.env` in the current directory with mode `0600`.
+- The update check cache at `~/.search-console-mcp-update-cache.json` stores only the last check timestamp and latest npm version.
+- Older versions of the tool may have left legacy files such as `~/.search-console-mcp-tokens.enc` or `~/.search-console-mcp-tokens.json`. Current versions may read and migrate legacy credentials; you can remove files you no longer need.
+- The `adsense-export` command intentionally prints an AdSense refresh token to your terminal so you can transfer it to another machine. Treat that output like a password and do not share or log it.
 
----
+## Third-party endpoints and network requests
 
-## 2. Data Storage
+Search Console MCP sends requests directly from your machine to:
 
-Search Console MCP operates entirely on the user’s local machine.
+- Google APIs for Search Console, the Indexing API, PageSpeed Insights, Google Analytics 4, AdSense, and Google OAuth endpoints (for example `*.googleapis.com` and Google account authorization endpoints).
+- Microsoft Bing Webmaster Tools API endpoints for Bing tools.
+- `https://api.indexnow.org/indexnow` when you use IndexNow submission.
+- `https://registry.npmjs.org/search-console-mcp/latest` for an update check. The request includes standard HTTP metadata such as IP address and user agent handled by npm, but does not include your account credentials or search data. Checks are cached and run at most about once every 24 hours.
+- Webpage URLs you explicitly pass to `schema_validate` or `pagespeed_analyze` (PageSpeed Insights fetches the page on Google's side).
 
-- OAuth tokens (including refresh tokens) are stored locally.
-- Tokens are stored using the operating system’s secure credential storage when available (e.g., Keychain, Credential Manager, Secret Service).
-- If a fallback storage file is used, it is encrypted and restricted to the local user.
+Third parties process data under their own privacy policies and terms. If you use a custom OAuth client or service account, requests follow the configuration of that Google Cloud project. Search Console MCP does not sell your data, does not share it with the developer, and does not include advertising or tracking SDKs.
 
-No Search Console data is transmitted to or stored on any external server controlled by the developer.
+## Retention and your choices
 
----
+Data remains on your machine until you remove it:
 
-## 3. Data Sharing
+- Remove accounts and stored credentials with `accounts remove` or `logout` (for example `npx search-console-mcp logout <email>`), which purge local tokens and account entries.
+- Revoke Google access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions).
+- Rotate or revoke Bing and PageSpeed API keys through the relevant provider.
+- Delete local config, cache, legacy migration, or `.env` files you no longer need.
+- Remove sites, sitemaps, or indexing submissions you created through write capabilities using the corresponding provider tools or interfaces.
 
-Search Console MCP:
+Revoking access on the provider side invalidates stored tokens, but does not delete data the provider already holds under its own policies.
 
-- Does not sell user data.
-- Does not share user data with third parties.
-- Does not transmit Search Console data to the developer.
+## Changes to this policy
 
-All API requests are made directly from the user’s device to Google’s and Bing's servers.
+We may update this policy as the software or its integrations change. Material changes will be reflected by a new effective date on this page.
 
----
+## Contact
 
-## 4. Security
+Questions about privacy can be sent to [saurabhsharma2u@gmail.com](mailto:saurabhsharma2u@gmail.com) or raised in the [GitHub repository](https://github.com/saurabhsharma2u/search-console-mcp).
 
-The application follows industry best practices:
+## Related pages
 
-- OAuth 2.0 Device Authorization Flow
-- Minimal read-only scopes
-- Secure local token storage
-- Strict file permissions (where applicable)
-
-Users may revoke access at any time via their Google Account permissions page.
-
----
-
-## 5. User Control
-
-Users may:
-
-- Log out to remove locally stored credentials.
-- Revoke access through Google Account settings.
-- Stop using the application at any time.
-
----
-
-## 6. Contact
-
-For questions or concerns:
-
-**Email:** saurabhsharma2u@gmail.com
+- [Trust and Security](/concepts/trust-and-security) — local execution, credential storage, scopes, and outbound requests.
+- [Security Overview](/security) — security model, write capabilities, and revocation.
+- [Terms of Service](/terms-of-service) — terms for using the project.
+- [Authentication](/getting-started/authentication) — setting up credentials and scopes.

@@ -1,46 +1,70 @@
 ---
 title: "Overview"
+description: "What Search Console MCP does, which platforms it connects to, who it is for, and how its permissions and safety model work."
 ---
 
-# Search Console MCP
+**Search Console MCP** is an open-source Model Context Protocol (MCP) server that connects AI agents to **Google Search Console**, **Bing Webmaster Tools**, **Google Analytics 4**, and **Google AdSense**. It runs locally on your machine and exposes search performance, indexing, site health, analytics, and revenue data as structured tools.
 
-**Search Console MCP connects your Google Search Console, Bing Webmaster Tools, Google Analytics 4, and Google AdSense accounts to AI assistants like Claude, so you can ask questions about your site's traffic, rankings, and revenue instead of exporting spreadsheets.**
-
-It's an open-source tool built by [Saurabh Sharma](https://github.com/saurabhsharma2u) for site owners, SEO professionals, and developers who want their AI agent to read their site performance data directly.
+It is built and maintained by [Saurabh Sharma](https://github.com/saurabhsharma2u) for site owners, SEO professionals, and developers who want to ask questions about their properties instead of exporting spreadsheets.
 
 ## What it does
 
-You connect your Google and Bing accounts once. After that, your AI agent can pull reports, detect traffic anomalies, find keyword opportunities, and check ad revenue — all through natural-language requests instead of manual dashboard exports.
+Connect your platform accounts once. Your agent can then:
+
+- Query search performance across **Google and Bing** by query, page, country, device, date, or search appearance.
+- Detect anomalies, compare periods, and analyze trends across engines.
+- Run deterministic SEO audits: striking distance, quick wins, cannibalization, low CTR, lost queries, and brand vs. non-brand performance.
+- Inspect URL indexing, submit URLs through Google's Indexing API, Bing URL submission, or IndexNow, and check quota or notification status.
+- Pull **GA4** behavior, ecommerce, realtime, funnel, and AI-assistant referral traffic reports.
+- Review **AdSense** earnings, dimension breakdowns, payments, and policy alerts.
+- Check site health week over week and compare Google vs. Bing visibility for the same queries or pages.
+
+## Platforms and authentication
+
+| Platform | Credential type | Setup |
+| --- | --- | --- |
+| Google Search Console | OAuth 2.0 desktop flow (recommended) or service account | `search-console-mcp setup --engine=google` |
+| Bing Webmaster Tools | API key | `search-console-mcp setup --engine=bing` |
+| Google Analytics 4 | Service account | `search-console-mcp setup --engine=ga4` |
+| Google AdSense | OAuth 2.0 read-only (service accounts are not supported) | `search-console-mcp setup --engine=adsense` |
+| PageSpeed Insights | Optional API key | `search-console-mcp setup --engine=pagespeed` |
 
 ## Permissions we request
 
-| Access | Scope | What it's used for |
+| Access | Scope or credential | Used for |
 | --- | --- | --- |
-| Google Search Console | `webmasters.readonly` | Read search performance, indexing status, and sitemap data |
-| Google Search Console *(optional)* | `webmasters` | Sitemap submit/delete and site add/remove — only if you select **Sitemap & site management** at setup |
-| Google Indexing API *(optional)* | `indexing` | URL notifications — only if you select **URL indexing** at setup (JobPosting/BroadcastEvent pages only) |
-| Google Analytics 4 | `analytics.readonly` | Read traffic and engagement reports |
-| Google AdSense | `adsense.readonly` | Read ad revenue and performance reports |
-| Bing Webmaster Tools | API key (not OAuth) | Read search performance data from Bing |
+| Google Search Console | `https://www.googleapis.com/auth/webmasters.readonly` | Search analytics, URL inspection, sitemaps list, site list |
+| Google user identity | `https://www.googleapis.com/auth/userinfo.email` | Fetching the account email during OAuth setup |
+| Search Console write *(optional)* | `https://www.googleapis.com/auth/webmasters` | Sitemap submit/delete and site add/remove — only if **Sitemap & site management** is selected at setup |
+| Google Indexing API *(optional)* | `https://www.googleapis.com/auth/indexing` | URL notifications via `indexing_submit` — only if **URL indexing** is selected at setup |
+| Google Analytics 4 | `https://www.googleapis.com/auth/analytics.readonly` | GA4 reporting through a service account added to the property |
+| Google AdSense | `https://www.googleapis.com/auth/adsense.readonly` | AdSense earnings reports, payments, and alerts |
+| Bing Webmaster Tools | API key | Bing search performance, sitemaps, crawl data, URL submission, keyword research |
+| PageSpeed Insights | `PAGESPEED_API_KEY` *(optional)* | Raises PageSpeed quota from roughly 100 to 25,000 queries per day |
 
-**Read-only by default.** Search Console MCP never touches your data during setup or reads unless you explicitly opt in to a write capability. Write scopes are requested only when you select them in `setup --engine=google` (or authorize inline when a write tool reports it needs them). Sitemap/site management and URL indexing share no grant with each other; both are off unless chosen. Nothing is sent to third-party servers — the tool runs locally on your own machine and talks directly to Google's and Microsoft's APIs using your own credentials.
+**Read-only by default.** Write scopes are never bundled into the default login. Sitemap/site management and URL indexing are independent grants, requested only when you opt in during `setup --engine=google` or authorize inline when a write tool reports a missing scope. See [Authentication](/getting-started/authentication#write-capabilities) for details.
 
-## Who this is for
+## Who is this for
 
-- **Indie hackers & founders** automating weekly SEO reviews
-- **SEO professionals** investigating traffic drops or ranking changes across many properties
-- **Developers** building AI agents that need reliable site performance data
+- **Indie hackers and founders** automating weekly SEO reviews and content prioritization.
+- **SEO professionals** investigating traffic drops, ranking changes, and cannibalization across many properties and both search engines.
+- **Developers and AI builders** integrating reliable, pre-computed SEO signals into agents through MCP.
 
-## Data & privacy
+## Privacy and data handling
 
-- Credentials are stored locally on your device (OS keychain where available), never on our servers — we don't operate any servers that see your data
-- You can revoke access at any time from your [Google Account permissions page](https://myaccount.google.com/permissions)
-- Read our full Privacy Policy and browse the [source code](https://github.com/saurabhsharma2u/search-console-mcp)
+- Credentials and account configuration are stored locally on your device; OAuth tokens use the OS keychain where available and account configuration is encrypted on disk with AES-256-GCM.
+- The server does not operate a backend that sees your data; requests go directly from your machine to Google and Microsoft APIs.
+- Revoke Google access at any time from your [Google Account permissions page](https://myaccount.google.com/permissions), then remove local credentials with `npx search-console-mcp accounts remove --account=<alias_or_id>` or `npx search-console-mcp logout <email_or_id>`.
+
+Read the [Privacy Policy](/privacy-policy), [Security](/security), or browse the [source code](https://github.com/saurabhsharma2u/search-console-mcp).
 
 ## Questions or issues
 
-Open an issue on [GitHub](https://github.com/saurabhsharma2u/search-console-mcp/issues) or reach out at \[your support email/contact link\].
+Open an issue on [GitHub](https://github.com/saurabhsharma2u/search-console-mcp/issues) or email [saurabhsharma2u@gmail.com](mailto:saurabhsharma2u@gmail.com).
 
----
+## Next steps
 
-[Get Started →](/getting-started/installation) · [View Documentation →](/docs) · [View on GitHub →](https://github.com/saurabhsharma2u/search-console-mcp)
+- [Installation](/getting-started/installation) — install and connect your first account.
+- [Authentication](/getting-started/authentication) — understand OAuth, service accounts, API keys, and write scopes.
+- [First Queries](/getting-started/first-queries) — test your agent with real prompts.
+- [Troubleshooting](/getting-started/troubleshooting) — fix common setup and query problems.

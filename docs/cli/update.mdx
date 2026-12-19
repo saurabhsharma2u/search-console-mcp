@@ -1,46 +1,106 @@
 ---
 title: "Package Updates"
-description: "How search-console-mcp checks for and applies version updates."
+description: "How search-console-mcp checks npm for newer versions, prompts in interactive terminals, selects a package manager for update, and notifies agents in MCP sessions."
 ---
 
-To ensure you always have access to the latest SEO tools, PageSpeed metrics, and search algorithm rules, `search-console-mcp` handles updates automatically.
+`search-console-mcp` checks the npm registry for a newer version, caches the result locally for 24 hours, and surfaces update options in three ways: an automatic startup prompt in interactive terminals, an explicit `update` command, and an informational notice appended to MCP tool responses for agents.
 
----
+## Startup update check
 
-## Interactive Update Prompts
+When the binary starts in an **interactive terminal** (stdout is a TTY), the check runs before command dispatch for every command except `update`. That includes `run`, `setup`, `login`, `logout`, `accounts`, `diagnostics`, and normal server startup.
 
-When running commands directly in an interactive terminal (TTY):
-1. The CLI performs a quick version check in the background.
-2. If a newer version is available on npm, a notice appears:
-   ```text
-   ⚠️ A new version of search-console-mcp is available: v2.0.0 (current: v1.14.2)
-   Press Enter to update automatically, or any other key to continue...
-   ```
-3. Pressing `Enter` automatically triggers `npm install -g search-console-mcp` to update the package, after which the CLI exits so you can restart the tool. Pressing any other key skips the update and runs your command immediately.
+If a newer version is available, the CLI prints a prompt before the requested command runs:
 
----
+```text
+⚠️  A new version of search-console-mcp is available: v2.1.6 (current: v2.1.5)
+Press Enter to update automatically via 'npm install -g search-console-mcp@latest', or any other key to continue...
+```
 
-## Background Update Checking
+- **Press Enter** to run the update command immediately. If it succeeds, the CLI exits without running the original command, so your next invocation uses the installed version.
+- **Press any other key** to skip the update and continue running the command with the current version.
+- **If the install fails**, the failure and the manual install command are printed, and the CLI continues with the requested command on the current version.
+- **Non-interactive runs** (piped output, CI, or an MCP client launching the stdio server) skip the startup prompt entirely.
 
-To prevent network calls from adding latency to every execution, update checks are cached locally for 24 hours. The CLI only queries the npm registry if the cached check has expired, ensuring tool runs remain fast.
+<Note>
+  Because the startup check runs before command dispatch, it also applies to machine-readable commands such as `setup --status` and `accounts list` when run in a TTY. Pipe or redirect their output when you need clean JSON, or read the cache behavior below.
+</Note>
 
----
+## How the cached check works
 
-## Manual Update Command
+Checks are cached so commands do not wait on the network every time:
 
-If you want to force check and apply updates immediately, use the dedicated `update` subcommand:
+| Detail | Behavior |
+| --- | --- |
+| Cache file | `~/.search-console-mcp-update-cache.json` |
+| Cache contents | `lastCheck` timestamp and `latestVersion` |
+| Cache lifetime | 24 hours |
+| Registry request | `GET https://registry.npmjs.org/search-console-mcp/latest` |
+| Timeout | 1.5-second abort timeout |
+| Failure handling | Network errors, timeouts, non-OK responses, and parse or cache I/O errors are silently ignored and reported as no update available |
+| Version comparison | Compares numeric major, minor, and patch components; pre-release suffixes are not ranked with semver rules |
+
+The registry is contacted only when the cache is missing, unreadable, or older than 24 hours. A fresh cache is compared locally against the current package version. If the check fails, commands continue normally and no prompt or notice appears.
+
+To force a fresh check on the next launch or tool response that performs a check, delete `~/.search-console-mcp-update-cache.json`.
+
+## Explicit update command
 
 ```bash
 npx search-console-mcp update
 ```
 
----
+The `update` command is handled before the startup check, so it never prompts. It immediately runs a global install using the package manager detected from the `npm_config_user_agent` environment variable:
 
-## Agent-Facing Notifications
+| Detected from `npm_config_user_agent` | Install command |
+| --- | --- |
+| `pnpm` | `pnpm add -g search-console-mcp@latest` |
+| `bun` | `bun add -g search-console-mcp@latest` |
+| `yarn` | `yarn global add search-console-mcp@latest` |
+| npm or any other/unset value | `npm install -g search-console-mcp@latest` |
 
-When running in MCP Server mode (over standard I/O inside Claude Desktop or Cursor), displaying interactive terminal prompts is disabled to prevent breaking communication protocols. 
+- **On success:** Prints `Update completed successfully! Please restart the tool.` and exits cleanly without starting the MCP server.
+- **On failure:** Prints `Update failed. Please run manually: <command>` and exits with code `1`.
+- The install inherits the terminal's standard I/O, so package manager output and permission errors are visible.
 
-Instead, if a new version is available:
-* The server appends a system notice to the bottom of the tool's text response.
-* This notice alerts the AI agent (e.g. Claude) that a newer version is available.
-* The agent can then inform you during your chat session, recommending that you run the `npx search-console-mcp update` command in your terminal.
+The command always performs a **global** install, even if you started it with `npx`. Restart your MCP client or terminal after updating so the new version is loaded.
+
+## Notices in MCP sessions
+
+MCP clients launch the server over stdio without a TTY, so interactive prompts are disabled there. Instead, when a tool response is created and the cached check says a newer version is available, the server appends a system notice to the response text:
+
+```text
+[SYSTEM NOTICE: A newer version v2.1.6 of search-console-mcp is available (current: v2.1.5). Please inform the user they can update by running: npx search-console-mcp update]
+```
+
+- The server does **not** auto-install or restart itself; it asks the agent to relay the update suggestion to you.
+- The notice is generated lazily for tool responses using the same cached check, so the server may contact the npm registry when the cache is missing or expired.
+- The check is silent on failure and does not include account credentials or tool data in the request.
+- Running a tool through the CLI with `search-console-mcp run ...` suppresses this appended notice, keeping scripted JSON output clean. The startup TTY check described above can still prompt in an interactive terminal.
+
+To update from an agent's notice, run the command in your own terminal:
+
+```bash
+npx search-console-mcp update
+```
+
+Then restart the MCP client so it launches the new server version.
+
+## Best practices
+
+- **Update explicitly and restart.** Prefer `npx search-console-mcp update` over relying on a prompt, then restart the MCP client or server process.
+- **Scripts should run non-interactively.** When stdout is not a TTY, the startup prompt is skipped. `run` output stays free of the appended agent notice.
+- **Pin versions when reproducibility matters.** For example, configure a client with `npx -y search-console-mcp@2.1.5` if you do not want automatic version drift. Expect the agent notice when a newer version exists unless you also manage the cache.
+- **Stuck on an old cached version?** Delete `~/.search-console-mcp-update-cache.json` to force a fresh registry check the next time a check runs.
+- **Install failed?** Run the printed command (or the matching package-manager command from the table) manually. Permission errors on global installs are usually resolved by configuring the package manager's global prefix.
+
+## Related pages
+
+- [CLI Overview](/cli/overview) — command map, output formats, and how `run` differs from MCP mode.
+- [CLI Commands](/cli/commands) — full `run`, `setup`, `accounts`, and AdSense command reference.
+- [Installation](/getting-started/installation) — installing with `npx`, globally, or through an MCPB bundle.
+- [Troubleshooting](/getting-started/troubleshooting) — fixing installation, scope, and connectivity problems.
+
+## Next steps
+
+- [CLI Commands](/cli/commands) — explore command flags and examples.
+- [Getting Started](/getting-started/installation) — configure the server in your MCP client.

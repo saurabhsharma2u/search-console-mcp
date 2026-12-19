@@ -1,57 +1,84 @@
 ---
-title: 'Security'
+title: "Security Overview"
+description: "How search-console-mcp protects credentials and limits access: local stdio transport, read-only defaults, opt-in write scopes, encryption, and endpoints."
 ---
 
-# Security Overview
+Search Console MCP runs locally and connects directly to provider APIs with your credentials. Its security model relies on local execution, least-privilege authorization, encrypted credential storage, and a small, explicit set of outbound endpoints. The source is available under the MIT License in the [repository](https://github.com/saurabhsharma2u/search-console-mcp).
 
-Search Console MCP is designed with a security-first architecture appropriate for a local CLI application.
+## Local-first architecture and transports
 
----
+- **stdio (recommended):** the MCP client launches the server as a child process and communicates over standard input/output. No network port is opened, and there is no developer-operated backend, proxy, or telemetry service.
+- **SSE / HTTP (deprecated):** the `serve` command or `--transport=sse` starts an HTTP endpoint and is scheduled for removal. It binds to `127.0.0.1` by default unless `--host=` or `MCP_HTTP_HOST` overrides it. Bearer authentication is mandatory: provide `--token=` or `MCP_HTTP_TOKEN`, or the server generates a random per-process token and prints it to stderr. Clients send `Authorization: Bearer <token>` (or `/sse?token=<token>`). Cross-origin browser access is restricted with `MCP_HTTP_ALLOWED_ORIGINS` (comma-separated); wildcard CORS is not enabled. Do not expose SSE to untrusted networks.
 
-## OAuth Model
+Use stdio for all new integrations.
 
-The application uses OAuth 2.0 Device Authorization Flow.
+## Credentials and authentication
 
-- Users authenticate directly with Google (OAuth) or Bing (API Key).
-- The application never receives user passwords.
-- Only read-only Search Console and Bing scopes are requested.
+| Platform | Authentication | Scopes / keys |
+| --- | --- | --- |
+| Google Search Console | OAuth 2.0 desktop flow (default) or service account JSON key (`GOOGLE_APPLICATION_CREDENTIALS`, or `GOOGLE_CLIENT_EMAIL` + `GOOGLE_PRIVATE_KEY`) | `webmasters.readonly` + `userinfo.email` by default; optional write scopes below |
+| Bing Webmaster Tools | API key | `BING_API_KEY` |
+| Google Analytics 4 | Service account | `analytics.readonly` |
+| Google AdSense | OAuth 2.0 only (service accounts unsupported) | `adsense.readonly` + `userinfo.email` |
+| PageSpeed Insights | Optional API key | `PAGESPEED_API_KEY` |
 
----
+You may optionally supply your own OAuth client with `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The server never receives or stores your Google account password. When the setup wizard saves `PAGESPEED_API_KEY` to `.env`, it writes the file with mode `0600`.
 
-## Token Storage
+## Least privilege and write capabilities
 
-OAuth tokens are stored locally on the user’s device.
+Read-only access is the default. Write capabilities are independent and granted only if you select them during setup:
 
-Primary storage:
-- macOS: Keychain
-- Windows: Credential Manager
-- Linux: Secret Service / libsecret
+| Capability | Required Google scope | Used for |
+| --- | --- | --- |
+| `gsc_write` | `https://www.googleapis.com/auth/webmasters` | Sitemap submit/delete and site add/delete |
+| `indexing` | `https://www.googleapis.com/auth/indexing` | Google Indexing API URL submissions |
 
-Fallback storage:
-- Encrypted file using AES-256-GCM
-- Machine-bound key derivation
-- File permissions restricted to the current user
+Before a write call, the server checks the persisted granted scopes for OAuth accounts; service accounts self-declare scopes per request. A missing grant produces a structured `MissingScopeError` naming the capability, required scope, and a resolution. In CLI runs the error can offer inline reauthorization and retry once.
 
-Only minimal token data is stored:
-- `refresh_token`
-- Expiry metadata
+Google's Indexing API officially supports `JobPosting` and `BroadcastEvent` pages only; submissions for other page types may be ignored by Google even if accepted by the API. Not every tool is read-only: capabilities depend on the scopes you grant.
 
----
+## Credential storage
 
-## Data Handling
+- **OAuth tokens:** stored in the OS keychain when available — macOS Keychain, Windows Credential Manager, or Linux Secret Service. When no keychain is available, they fall back to encrypted config storage.
+- **Account configuration and non-OAuth secrets:** stored in `~/.search-console-mcp-config.enc`, encrypted with AES-256-GCM. The key is derived with `scrypt` from machine and user information and is not stored alongside the file. File permissions are `0600`. Because the key is machine-bound, the encrypted config cannot be copied to another machine and decrypted; for headless AdSense, use the explicit `adsense-export` / `adsense-import` transfer flow.
+- **Service account keys:** the JSON key file remains on disk at the path you provided. The server stores the path and checks readability, reporting an error if the file is missing.
+- **Legacy files:** older versions may have left `~/.search-console-mcp-tokens.enc` or `~/.search-console-mcp-tokens.json`. Current versions may read and migrate them; remove old files you no longer need.
+- **Exported tokens:** `adsense-export` intentionally prints a refresh token to the terminal for transfer. Treat that output like a password and do not share or log it.
 
-Search Console MCP:
+Environment variables and `.env` files used for keys are readable by processes with access to your shell or account, so secure them accordingly. Credentials are never sent to developer-controlled servers.
 
-- Does not operate a backend server.
-- Does not transmit user data to the developer.
-- Does not collect analytics about user data.
+## Outbound network endpoints
 
-All API communication occurs directly between the user’s device and Google's/Bing's APIs.
+The server only contacts destinations needed for requested operations:
 
----
+- Google APIs for Search Console, Indexing, PageSpeed Insights, Google Analytics 4, AdSense, and Google OAuth endpoints (`*.googleapis.com` and Google authorization endpoints).
+- Microsoft Bing Webmaster Tools API endpoints.
+- `https://api.indexnow.org/indexnow` for IndexNow submissions.
+- `https://registry.npmjs.org/search-console-mcp/latest` for the update check (at most about once per 24 hours, 1.5-second timeout, cached in `~/.search-console-mcp-update-cache.json` without credentials or search data).
+- URLs you explicitly pass to `schema_validate` or `pagespeed_analyze`.
 
-## Revocation
+Short-lived in-memory caches (such as GA4 reports) and request data are not uploaded to the developer. Responses are delivered over your local MCP connection, and operational diagnostics may be written to stderr.
 
-Users may revoke access at any time via their Google Account security settings.
+## Revocation and removing access
 
-After revocation, stored tokens become invalid.
+- Remove an account and its stored tokens with `accounts remove`, or log out of a Google account with `logout` (for example `npx search-console-mcp logout <email>`).
+- Revoke Google access at [myaccount.google.com/permissions](https://myaccount.google.com/permissions). Revocation invalidates stored tokens.
+- Rotate or revoke Bing or PageSpeed API keys with the provider.
+- Delete local config, cache, legacy credential, and `.env` files you no longer need, and remove service account keys that are no longer used.
+
+## Reporting a security concern
+
+If you believe you found a vulnerability or a credential exposure, report it privately to [saurabhsharma2u@gmail.com](mailto:saurabhsharma2u@gmail.com) with reproduction steps and affected versions rather than opening a public issue. If a key or refresh token may have leaked, revoke it with the provider immediately.
+
+## Limitations
+
+The server protects local credential storage, but it relies on the security of your OS account, keychain, shell environment, and MCP client. A malicious local process or a compromised MCP client can access tool outputs or credentials available to your user. Review untrusted prompts and agent instructions, and confirm write operations before approving them. Bugs and misconfigurations can still occur; review the code and report issues responsibly.
+
+## Related pages
+
+- [Trust and Security](/concepts/trust-and-security) — security model details and outbound request table.
+- [Authentication](/getting-started/authentication) — OAuth, service accounts, API keys, and write scopes.
+- [Privacy Policy](/privacy-policy) — data accessed, stored, and shared.
+- [Terms of Service](/terms-of-service) — terms for using the project.
+- [Accounts](/getting-started/accounts) — managing and removing local accounts.
+- [Updates](/cli/update) — update flow and version checks.
