@@ -451,22 +451,26 @@ const sdkCallToolHandler =
 async function main() {
   const command = process.argv[2];
 
+  if (command === 'update') {
+    const { runUpdateCommand } = await import('./utils/update.js');
+    const updated = await runUpdateCommand();
+    if (!updated) process.exitCode = 1;
+    return;
+  }
+
   if (process.stdout.isTTY) {
     try {
       const { checkVersionCached, promptUpdateInteractive } = await import("./utils/update.js");
       const info = await checkVersionCached(version);
       if (info.updateAvailable) {
-        await promptUpdateInteractive(info.latestVersion, version);
+        const updated = await promptUpdateInteractive(info.latestVersion, version);
+        // The package files on disk were just replaced; exit instead of
+        // continuing with the old in-memory version.
+        if (updated) return;
       }
     } catch {
       // Fail silently
     }
-  }
-
-  if (command === 'update') {
-    const { runUpdateCommand } = await import('./utils/update.js');
-    await runUpdateCommand();
-    return;
   }
 
   if (isCliRun()) {

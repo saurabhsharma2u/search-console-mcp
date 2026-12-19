@@ -93,23 +93,25 @@ export function getGlobalUpdateCommand(): string {
   return "npm install -g search-console-mcp@latest";
 }
 
-export async function runUpdateCommand(): Promise<void> {
+export async function runUpdateCommand(): Promise<boolean> {
   const updateCmd = getGlobalUpdateCommand();
   console.log(`\nUpdating search-console-mcp to the latest version via '${updateCmd}'...`);
   try {
     execSync(updateCmd, { stdio: "inherit" });
     console.log("Update completed successfully! Please restart the tool.");
+    return true;
   } catch (error) {
     console.error(`Update failed. Please run manually: ${updateCmd}`);
+    return false;
   }
 }
 
-export async function promptUpdateInteractive(latestVersion: string, currentVersion: string): Promise<void> {
+export async function promptUpdateInteractive(latestVersion: string, currentVersion: string): Promise<boolean> {
   const updateCmd = getGlobalUpdateCommand();
   console.log(`\n⚠️  A new version of search-console-mcp is available: v${latestVersion} (current: v${currentVersion})`);
   console.log(`Press Enter to update automatically via '${updateCmd}', or any other key to continue...`);
 
-  return new Promise<void>((resolve) => {
+  return new Promise<boolean>((resolve) => {
     const rl = readline.createInterface({
       input: process.stdin,
       output: process.stdout,
@@ -118,9 +120,11 @@ export async function promptUpdateInteractive(latestVersion: string, currentVers
     rl.question("", (answer) => {
       rl.close();
       if (answer === "") {
-        runUpdateCommand().then(() => resolve());
+        runUpdateCommand()
+          .then((updated) => resolve(updated))
+          .catch(() => resolve(false));
       } else {
-        resolve();
+        resolve(false);
       }
     });
   });

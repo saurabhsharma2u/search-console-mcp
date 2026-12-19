@@ -39,7 +39,7 @@ describe("Update Utility", () => {
     global.console.log = consoleLogMock;
     global.console.error = consoleErrorMock;
 
-    vi.mocked(execSync).mockClear();
+    vi.mocked(execSync).mockReset();
     mockQuestion.mockClear();
     mockClose.mockClear();
 
@@ -113,7 +113,7 @@ describe("Update Utility", () => {
 
   it("runs the update CLI command successfully", async () => {
     const expectedCmd = getGlobalUpdateCommand();
-    await runUpdateCommand();
+    await expect(runUpdateCommand()).resolves.toBe(true);
     expect(execSync).toHaveBeenCalledWith(expectedCmd, { stdio: "inherit" });
     expect(consoleLogMock).toHaveBeenCalledWith(expect.stringContaining("Update completed successfully"));
   });
@@ -123,7 +123,7 @@ describe("Update Utility", () => {
       throw new Error("Command failed");
     });
 
-    await runUpdateCommand();
+    await expect(runUpdateCommand()).resolves.toBe(false);
     expect(consoleErrorMock).toHaveBeenCalledWith(expect.stringContaining("Update failed"));
   });
 
@@ -131,7 +131,7 @@ describe("Update Utility", () => {
     const expectedCmd = getGlobalUpdateCommand();
     mockQuestion.mockImplementation((_q, callback) => callback(""));
 
-    await promptUpdateInteractive("2.0.0", "1.0.0");
+    await expect(promptUpdateInteractive("2.0.0", "1.0.0")).resolves.toBe(true);
     expect(mockQuestion).toHaveBeenCalled();
     expect(mockClose).toHaveBeenCalled();
     expect(execSync).toHaveBeenCalledWith(expectedCmd, { stdio: "inherit" });
@@ -140,10 +140,21 @@ describe("Update Utility", () => {
   it("handles interactive CLI update prompt - ignored response", async () => {
     mockQuestion.mockImplementation((_q, callback) => callback("no"));
 
-    await promptUpdateInteractive("2.0.0", "1.0.0");
+    await expect(promptUpdateInteractive("2.0.0", "1.0.0")).resolves.toBe(false);
     expect(mockQuestion).toHaveBeenCalled();
     expect(mockClose).toHaveBeenCalled();
     expect(execSync).not.toHaveBeenCalled();
+  });
+
+  it("handles interactive CLI update prompt - failed update returns false", async () => {
+    vi.mocked(execSync).mockImplementation(() => {
+      throw new Error("Command failed");
+    });
+    mockQuestion.mockImplementation((_q, callback) => callback(""));
+
+    await expect(promptUpdateInteractive("2.0.0", "1.0.0")).resolves.toBe(false);
+    expect(mockClose).toHaveBeenCalled();
+    expect(consoleErrorMock).toHaveBeenCalledWith(expect.stringContaining("Update failed"));
   });
 
   it("returns agent notice if newer version available", async () => {
