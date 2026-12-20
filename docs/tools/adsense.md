@@ -84,7 +84,7 @@ npx search-console-mcp adsense-import \
 
 **Metrics:** `ESTIMATED_EARNINGS`, `PAGE_VIEWS`, `IMPRESSIONS`, `CLICKS`, `PAGE_VIEWS_CTR`, `PAGE_VIEWS_RPM`, `IMPRESSIONS_CTR`, `IMPRESSIONS_RPM`.
 
-Custom dates are validated as `YYYY-MM-DD`. When custom dates are used, the request is sent as `dateRange: "CUSTOM"` and the returned `dateRange` is `"CUSTOM"` with `startDate` and `endDate` included.
+Custom dates are parsed as `YYYY-MM-DD` components and checked for a year plus month `1–12` and day `1–31` (not full calendar validation). When custom dates are used, the request is sent as `dateRange: "CUSTOM"` and the returned `dateRange` is `"CUSTOM"` with normalized `startDate` and `endDate` included.
 
 ### Output
 
@@ -147,7 +147,7 @@ Takes an optional `accountId` and fetches payments and alerts in parallel for th
 {}
 ```
 
-Use this tool to check outstanding balances and active policy or payment-hold alerts before investigating earnings changes.
+Use this tool to check recorded payments and active policy or payment-hold alerts before investigating earnings changes.
 
 ## MCP resources
 

@@ -30,7 +30,7 @@ A weekly review is a cadence, not a report generator. The goal is to catch regre
 
 With no `siteUrl`, `site_health_check` checks every verified site on Google and Bing, runs up to five checks concurrently, and sorts the results critical → warning → healthy. `level` defaults to `full`; `summary` and `full` execute the same full health handler, so there is no cheaper mode today.
 
-Each report compares the last 7 days ending three days ago with the previous 7 days. Issues are raised when clicks or impressions fall 30% or more (critical) or 15% or more (warning), when position worsens by more than 3, when a site has no current clicks and impressions (critical), when sitemaps are missing, when sitemaps report errors or warnings, and when anomalies appear in the last 14 days at a threshold of 2.5.
+Each report compares the last 7 days ending three days ago with the previous 7 days. Both engines raise issues when clicks fall 30% or more (critical) or 15% or more (warning), when a site has no current clicks and impressions (critical), and when sitemaps are missing. Google also flags impression declines at the same thresholds, a position worsening of more than 3, sitemap errors or warnings, and drop anomalies in the last 14 days at a threshold of 2.5; Bing also flags crawl issues, recent crawl errors, and any anomalies in the last 14 days at the same threshold.
 
 If you manage many properties, confirm the list first with `sites_list`, then run the health check. For a single site, pass `siteUrl`; for Bing crawl diagnostics, pass `siteUrl` with `level: "crawl_issues"`.
 
@@ -125,7 +125,7 @@ Use the content audits to catch decay and snippet problems:
 }
 ```
 
-`low_ctr` flags position ≤ 10 rows with impressions above the strict minimum (Google default 500, Bing default 10, configurable with `minImpressions`) whose CTR is below 60% of the position benchmark. The benchmarks are heuristic industry values, not platform thresholds.
+`low_ctr` flags position ≤ 10 rows with impressions above the strict minimum on Google (default 500) or at or above the minimum on Bing (default 10), configurable with `minImpressions`, whose CTR is below 60% of the position benchmark. The benchmarks are heuristic industry values, not platform thresholds.
 
 ```json
 {
@@ -135,7 +135,7 @@ Use the content audits to catch decay and snippet problems:
 }
 ```
 
-`lost_queries` catches query + page pairs where previous clicks were at least 5 and current clicks are zero or below 20% of the prior value.
+`lost_queries` catches queries where previous clicks were at least 5 and current clicks are zero or below 20% of the prior value, returned as query + page pairs on Google and query-level rows on Bing.
 
 For AI surfaces, run:
 
@@ -194,7 +194,7 @@ If GA4 is configured, one or two reports are enough for a weekly review:
 
 Use `metricType: "conversion_funnel"` to see whether search landing pages still convert, and `metricType: "ai_traffic"` to track post-click referrals from AI assistants. `ai_traffic` measures sessions that clicked through, not impressions or citations inside AI answers.
 
-If AdSense is connected, `adsense_report` gives earnings by dimension for the period, and `adsense_payments_alerts` surfaces balance and policy alerts. Skip both when AdSense is not configured; they are not part of the core SEO loop.
+If AdSense is connected, `adsense_report` gives earnings by dimension for the period, and `adsense_payments_alerts` surfaces payments and account alerts (such as policy issues or payment holds). Skip both when AdSense is not configured; they are not part of the core SEO loop.
 
 ## Step 8: Write the one-page brief
 

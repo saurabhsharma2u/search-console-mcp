@@ -35,7 +35,7 @@ Returns an object keyed by active engine (`google`, `bing`). Google returns veri
 | `engine` | `"google" \| "bing" \| "all"` | `"all"` | Selected engines run in parallel |
 
 - **Google:** Calls Search Console `sites.add` or `sites.delete`. Requires the opt-in full `webmasters` write scope rather than `webmasters.readonly`. A service account needs **Full** permission on the property in Search Console.
-- **Bing:** Calls Bing's add-site or remove-site endpoint. Requires a Bing API key and a verified site.
+- **Bing:** Calls Bing's add-site or remove-site endpoint for the supplied URL using a Bing API key. The handler does not perform its own site-verification check.
 - Results are keyed by engine with per-engine error isolation.
 
 <Note>
@@ -61,7 +61,7 @@ Returns an object keyed by active engine (`google`, `bing`). Google returns veri
 
 Actions:
 
-- **`list`** returns an array of local configured profiles with `id`, `alias`, `engine`, and `websites`.
+- **`list`** returns an array of local configured profiles with `id`, `alias`, `engine`, and `websites` (`websites` is omitted from serialized JSON when the profile has no stored value).
 - **`add_site`** requires `accountId` and `siteUrl`. It looks up the local profile by ID, adds `siteUrl` to `websites` if not already present (duplicate-safe), and persists the config. If the profile does not exist, the tool returns an error result rather than throwing.
 - **`remove`** requires `accountId` and removes the local profile from config. It does not purge OAuth tokens from the OS keychain. For complete cleanup, use the CLI command `search-console-mcp accounts remove --account=<alias_or_id>`.
 
@@ -90,7 +90,7 @@ Actions:
 
 ## Sitemaps tools
 
-All three sitemap tools accept `engine: "google" | "bing" | "all"` (default `"all"`), run selected engines in parallel, return results keyed `{ google, bing }`, and isolate failures per engine as `{ error }`.
+All three sitemap tools accept `engine: "google" | "bing" | "all"` (default `"all"`), run selected engines in parallel, return results keyed by the active engine (`google` or `bing`), and isolate failures per engine as `{ error }`.
 
 ### `sitemaps_list`
 

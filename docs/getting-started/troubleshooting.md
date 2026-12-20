@@ -34,7 +34,7 @@ If `accounts` is empty, no credentials are loaded. See [Authentication](/getting
 ## The agent reports no tools or cannot find `search-console-mcp`
 
 - Confirm your client starts the server with `npx -y search-console-mcp` (or the global binary `search-console-mcp`).
-- Check that Node.js 18 or newer is installed and on the same `PATH` the client uses.
+- Check that Node.js 20.18.1 or newer is installed and on the same `PATH` the client uses.
 - Restart the client after editing its MCP configuration.
 - Test the server manually with `npx search-console-mcp run --help`.
 
@@ -62,14 +62,14 @@ Intelligence tools apply explicit defaults. If results are empty, relax the thre
 | Tool | Default filter that can hide results |
 | --- | --- |
 | `seo_audit` `striking_distance` | Position 8–15 |
-| `seo_audit` `quick_wins` | Position 11–20 with at least 100 impressions |
+| `seo_audit` `quick_wins` | Google: position 11–20 with at least 100 impressions; Bing: low-hanging fruit (position 5–20, default minimum 10 impressions) |
 | `seo_audit` `low_hanging_fruit` | Position 5–20, default minimum 100 impressions on Google / 10 on Bing |
-| `seo_audit` `low_ctr` | Position ≤ 10, impressions above threshold (default 500 Google / 10 Bing), CTR below 60% of the position benchmark |
+| `seo_audit` `low_ctr` | Position ≤ 10, minimum impressions threshold (Google: strictly more than 500; Bing: at least 10), CTR below 60% of the position benchmark |
 | `seo_audit` `lost_queries` | Previous clicks at least 5 and current clicks below 20% of previous |
 | `seo_audit` `cannibalization` | At least 50 impressions per page-query row and two or more pages |
 | `analytics_compare` `trends` / `drop_attribution` | At least 100 clicks in one period and ≥ 10% change |
 | `analytics_query` | Default dimensions `["query"]`; default row limit 1,000 (max 25,000) |
-| `compare_engines` | Rows must have nonzero data on at least one engine; Bing filter uses the default 28-day window ending today |
+| `compare_engines` | Default 28-day window ending today applies to both engines; widen `startDate`/`endDate` if either engine has no rows |
 
 Also check the date range. Google Search Console data is delayed by roughly 3 days. Default Google analytics windows end three days ago; if you ask for `endDate` of today, the most recent days may be missing. GA4 and AdSense data can lag by a day or more as well.
 
@@ -100,7 +100,7 @@ If you use a service account, verify the service account was added as a Search C
 
 ## Service account key file is missing
 
-`setup --status` shows `"keyFileMissing": true`, or the setup menu displays **⚠ key file missing**. The account's `serviceAccountPath` points to a file that was moved or deleted.
+`setup --status` shows `"keyFileMissing": true`, or the setup menu displays **⚠ <integration> · key file missing** (for example, **⚠ Google Search Console · key file missing**). The account's `serviceAccountPath` points to a file that was moved or deleted.
 
 - Restore the JSON key at the expected path, or
 - Re-run `npx search-console-mcp setup --engine=google` (or `--engine=ga4`) and provide the new key path.

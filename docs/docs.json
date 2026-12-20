@@ -3,7 +3,6 @@
   "description": "Documentation for Search Console MCP — an open-source Model Context Protocol server that connects AI agents to Google Search Console, Bing Webmaster Tools, Google Analytics 4, and Google AdSense for SEO analytics, audits, indexing, and site health.",
   "theme": "mint",
   "logo": "/images/search-console-mcp-logo.png",
-  "favicon": "/favicon.png",
   "colors": {
     "primary": "#4F46E5",
     "light": "#818CF8",
@@ -29,16 +28,18 @@
   "metadata": {
     "timestamp": true
   },
-  "topbarLinks": [
-    {
-      "name": "GitHub",
-      "url": "https://github.com/saurabhsharma2u/search-console-mcp"
-    },
-    {
-      "name": "npm",
-      "url": "https://www.npmjs.com/package/search-console-mcp"
-    }
-  ],
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/saurabhsharma2u/search-console-mcp"
+      },
+      {
+        "label": "npm",
+        "href": "https://www.npmjs.com/package/search-console-mcp"
+      }
+    ]
+  },
   "navigation": {
     "tabs": [
       {
@@ -131,15 +132,26 @@
             ]
           }
         ]
+      },
+      {
+        "tab": "Legal",
+        "icon": "scale-balanced",
+        "groups": [
+          {
+            "group": "Legal",
+            "pages": [
+              "privacy-policy",
+              "terms-of-service",
+              "security"
+            ]
+          }
+        ]
       }
-    ],
-    "pages": [
-      "privacy-policy",
-      "terms-of-service",
-      "security"
     ]
   },
-  "footerSocials": {
-    "github": "https://github.com/saurabhsharma2u/search-console-mcp"
+  "footer": {
+    "socials": {
+      "github": "https://github.com/saurabhsharma2u/search-console-mcp"
+    }
   }
 }

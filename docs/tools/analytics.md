@@ -177,7 +177,7 @@ Combines official Google generative-AI performance stats with heuristic detectio
 | --- | --- | --- |
 | `siteUrl` | Required | Search Console/Bing property URL |
 | `engine` | `"all"` | Google and Bing run in parallel |
-| `days` | `28` | Lookback window; Google ends three days ago |
+| `days` | `28` | Lookback window for Google (ending three days ago); Bing heuristic queries use Bing's query stats without date bounds |
 | `minImpressions` | `1` | Drops queries with fewer impressions from heuristic results |
 | `includePages` | `false` | Enriches matched queries with the pages they map to |
 | `type` | `"web"` | Search type for Google official stats: `web`, `webMultimodal`, or `discover` |

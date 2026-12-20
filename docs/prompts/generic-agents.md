@@ -13,7 +13,7 @@ Use this to confirm that a property is accessible and that its sitemaps and key 
 Audit search discoverability for https://example.com/.
 
 1. Call sites_list with engine "all" and confirm that "https://example.com/" is present for Google and Bing. Report any engine-specific error separately.
-2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". List each sitemap, its status, and any errors or warnings.
+2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". List each sitemap, its status, and any errors or warnings returned.
 3. From the sitemap URLs, choose five representative pages and call inspection_inspect with siteUrl "https://example.com/", urls [...], and engine "all". Report indexing state, canonical selection, and crawl blockers.
 4. Return a table of sitemap or URL, engine, status, evidence, and next step. Distinguish a sitemap problem from an indexing problem.
 
@@ -28,9 +28,9 @@ Use this when you manage several properties and need a short prioritized list.
 Build a portfolio overview for all properties available to this account.
 
 1. Call sites_list with engine "all". Group properties by engine and remove duplicates.
-2. For each property, call analytics_query with dimensions [], explicit startDate and endDate for the last seven complete days, and rowLimit 1. Report total clicks and impressions. Use engine "google" for a consistent total, or engine "all" and keep the per-engine rows separate.
+2. For each property, call analytics_query with engine "google", dimensions [], explicit startDate and endDate for the last seven complete days, and rowLimit 1. Report total clicks and impressions. Do not use engine "all" for a like-for-like Bing total: the Bing branch ignores these dates, dimensions, filters, and rowLimit and returns its own query-level rows.
 3. For each property, call analytics_compare with mode "period_over_period" and explicit dates for the last seven days versus the preceding seven days. Report click and impression change.
-4. Optionally call site_health_check with engine "all" and level "summary" for each property. If GA4 is connected, you may add analytics_advanced with the propertyId I provide and metricType "user_behavior", but keep GA4 findings separate from search data.
+4. Optionally call site_health_check with engine "all" and level "summary" to check all verified properties, or pass siteUrl for a single property. The "summary" and "full" levels return the same full report. If GA4 is connected, you may add analytics_advanced with the propertyId I provide, metricType "user_behavior", and explicit startDate and endDate for the same window, but keep GA4 findings separate from search data.
 5. Rank properties by absolute click loss and by percentage decline. Return the three properties that need attention first, with the evidence for each.
 
 Do not merge Google, Bing, and GA4 metrics into a single score. State which engine or platform each number comes from.
@@ -43,8 +43,8 @@ Use this for a routine health sweep or when a tool returns zero results or an au
 ```markdown
 Run a health check for https://example.com/ and diagnose any failures.
 
-1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "summary". Report Google and Bing status separately.
-2. If a site reports a critical or warning state, call site_health_check again with level "full" for that site. If the issue appears to be crawl-related and Bing is connected, call it with level "crawl_issues".
+1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "full". Report Google and Bing status separately. The levels "summary" and "full" currently run the same full check.
+2. If the issue appears to be crawl-related and Bing is connected, call site_health_check with siteUrl "https://example.com/" and level "crawl_issues"; this branch ignores engine and returns only the top-level `bingCrawlIssues` and `bingCrawlStats` keys.
 3. If any tool returns an authentication, permission, or zero-result error, call diagnostics with no arguments. Report which accounts are connected, which platform failed, and the error message returned.
 4. For the affected site, call inspection_inspect with engine "all" for up to five important URLs to check indexing and canonical status.
 5. Return a ranked list of sites or issues, the evidence, the likely cause, and the next diagnostic step. Do not claim a cause that the diagnostics or health output does not support.
@@ -58,8 +58,8 @@ Use this to compare Google and Bing on the same queries and identify one-engine 
 Compare Google and Bing performance for https://example.com/.
 
 1. Call compare_engines with siteUrl "https://example.com/", dimension "query", explicit startDate and endDate, and limit 200. Do not pass minImpressions or minClicks; the current schema does not support them.
-2. Report total clicks per engine and the google_dependency_score from the summary. If you need impressions, CTR, or average position, derive them from the returned rows and state that they are row-derived.
-3. Group rows by signal: bing_opportunity, google_dependency_risk, ctr_mismatch, and ranking_divergence. For each group, cite the query, both positions, and the click-share delta.
+2. Report `summary.google_total_clicks`, `summary.bing_total_clicks`, and `summary.google_dependency_score`. Per-row impressions, CTR, and average position are returned under `rows[].google` and `rows[].bing`; if you need aggregate totals for those metrics, derive them from the rows and state that they are row-derived.
+3. Group rows by the signal names in `rows[].signals`: bing_opportunity, google_dependency_risk, ctr_mismatch, and ranking_divergence. For each group, cite the query, both positions, and Google's click share (`deltas.click_share_google`).
 4. Identify the five largest gaps in each direction: Google stronger and Bing stronger.
 5. Recommend three actions per engine. State the evidence, the metric that should move, and how to verify the change with compare_engines later.
 
@@ -78,7 +78,7 @@ Prepare an indexing request for https://example.com/new-page/.
 3. If I approve a standard submission, call indexing_submit with siteUrl "https://example.com/", urls ["https://example.com/new-page/"], and method "standard". Use engine "all" only when the page qualifies for Google's supported content types; otherwise use engine "bing" for Bing-only submission. Set engine explicitly: indexing_submit defaults to "google" when engine is omitted.
 4. If I approve IndexNow instead, call indexing_submit with method "index_now", urls [...], key "...", and host "example.com". IndexNow is a separate protocol; engine and siteUrl are not used for that method.
 5. If the call fails with a missing-scope error, report the missing capability and scope. Do not retry with broader credentials. Explain that Google Indexing API access is a separate opt-in scope from Search Console read access.
-6. Call indexing_status with siteUrl "https://example.com/", type "status", and url "https://example.com/new-page/" to check the Google notification status. For Bing quota, call indexing_status with type "quota" and engine "bing".
+6. Call indexing_status with siteUrl "https://example.com/", type "status", and url "https://example.com/new-page/" to check the Google notification status. For Bing quota, call indexing_status with siteUrl "https://example.com/", type "quota", and engine "bing"; the quota branch always queries Bing and ignores engine.
 
 Remember that Google's Indexing API is officially supported for pages with JobPosting or BroadcastEvent structured data. For ordinary pages, prefer sitemaps, internal links, and normal crawling. Do not promise that a submission will cause indexing.
 ```

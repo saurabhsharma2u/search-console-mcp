@@ -19,9 +19,9 @@ description: "Run week-over-week health checks across Google Search Console and 
 | --- | --- |
 | `summary` | Runs the same full site health handler as `full`; there is currently no distinct summary-only response |
 | `full` | Runs the full site health report |
-| `crawl_issues` | When `siteUrl` is provided, returns only `{ bingCrawlIssues, bingCrawlStats }` from Bing crawl endpoints; if `siteUrl` is omitted, falls through to the normal full health check |
+| `crawl_issues` | When `siteUrl` is provided, ignores `engine` and returns only `{ bingCrawlIssues, bingCrawlStats }` directly from the Bing crawl endpoints; if `siteUrl` is omitted, falls through to the normal full health check |
 
-- With `siteUrl`, each selected engine produces a single-entry report array in its engine key (`google`, `bing`). Errors are isolated per engine as `{ error }`.
+- For normal site reports with `siteUrl` (`full` or `summary`), each selected engine produces a single-entry report array in its engine key (`google`, `bing`). Errors are isolated per engine as `{ error }`.
 - Without `siteUrl`, all verified sites are checked per selected engine with concurrency 5. Each engine returns an array of reports sorted **critical → warning → healthy**. An engine with no sites returns `[]`.
 
 <Note>
@@ -31,7 +31,7 @@ description: "Run week-over-week health checks across Google Search Console and 
 ## Shared calculations
 
 - **Week over week:** compares the current 7-day period with the previous 7-day period, using data ending 3 days ago for both Google and Bing.
-- **Anomalies:** checks the last 14 days with threshold `2.5`.
+- **Anomalies:** both engines check the last 14 days with threshold `2.5`. Google flags clicks beyond `2.5` standard deviations from the period mean; Bing flags consecutive-day click changes of at least `25%` (`threshold / 10`) when the prior day had more than 10 clicks.
 - **Status:** `critical` if any issue starts with `Critical` or includes `No traffic data`; otherwise `warning` if there are any issues; otherwise `healthy`.
 
 ## Google report
@@ -130,7 +130,7 @@ Bing issue rules:
 - No traffic data for the current period (critical).
 - No sitemaps submitted to Bing.
 - One or more crawl issues detected by Bing.
-- The latest crawl stat row reports `CrawlErrors > 0`.
+- The first crawl stat row (`crawlStats[0]`) reports `CrawlErrors > 0`.
 - Any anomaly returned by Bing's 14-day anomaly detector. The detector can return drops or spikes; the issue message counts them as traffic anomaly drops.
 
 ## Examples
@@ -159,7 +159,7 @@ Bing issue rules:
 The last example checks every verified Google property and returns an array sorted critical, warning, then healthy.
 
 <Warning>
-  `level: "summary"` currently returns the full report. Do not rely on it to reduce payload size. `level: "crawl_issues"` only returns Bing crawl data when `siteUrl` is supplied.
+  `level: "summary"` currently returns the full report. Do not rely on it to reduce payload size. `level: "crawl_issues"` only returns Bing crawl data when `siteUrl` is supplied; that branch ignores `engine` and does not isolate Bing crawl failures into an engine-level `{ error }` payload.
 </Warning>
 
 ## Example prompts

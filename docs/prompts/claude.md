@@ -38,7 +38,7 @@ Act as an SEO incident analyst. Investigate the traffic drop for https://example
 2. Call analytics_compare with mode "period_over_period", engine "all", and explicit dates for the suspected drop window and the preceding equal window.
 3. Segment the Google data with analytics_query using engine "google" and, in separate calls, dimensions ["date"], ["page"], ["device"], and ["country"]. For Bing, call analytics_query with engine "bing" to retrieve query-level rows; do not assume Google-style dimensions apply on Bing.
 4. Call inspection_inspect with siteUrl "https://example.com/", engine "all", and the three URLs with the largest click loss in urls.
-5. If GA4 is connected, call analytics_advanced with the propertyId I provide and metricType "user_behavior" to check whether engagement changed at the same time. If AI search is a suspected factor, call genai_query_insights with engine "all" and includePages true.
+5. If GA4 is connected, call analytics_advanced with the propertyId I provide, metricType "user_behavior", and explicit startDate and endDate covering the suspect window, to check whether engagement changed at the same time. If AI search is a suspected factor, call genai_query_insights with engine "all" and includePages true.
 
 Return a timeline, the affected pages and segments, and three ranked hypotheses. Label each as correlation or causation. Do not claim a named algorithm update caused the drop unless the data directly supports it. If you use analytics_compare with mode "drop_attribution", note that it returns trend rows only and does not attribute the drop to a device or country.
 ```
@@ -50,10 +50,10 @@ Use this before a content push or after a deploy that may have changed crawlabil
 ```markdown
 Act as a technical SEO reviewer. Review indexing and technical health for https://example.com/.
 
-1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "summary", then call it again with level "full" only if the summary reports issues.
-2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". Flag sitemaps with errors, warnings, or no discovered URLs.
+1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "full". The current handler returns the same full report for level "summary", so do not call it twice.
+2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". Flag sitemaps with errors or warnings when returned, or with no URLs in returned content counts.
 3. Choose up to ten representative URLs and call inspection_inspect with siteUrl "https://example.com/", urls [...], and engine "all". Report indexing state, canonical selection, and crawl blockers for each URL.
-4. Call pagespeed_analyze with strategy "mobile" for the three most important templates or landing pages. Report LCP, CLS, INP, and the largest attributable diagnostics.
+4. Call pagespeed_analyze with strategy "mobile" for the three most important templates or landing pages. Report LCP, CLS, `firstInputDelay` (from Lighthouse's `max-potential-fid`), total blocking time, the Lighthouse scores, and available `loadingExperience` CrUX metrics. The tool does not return INP or an itemized diagnostics list.
 5. Call schema_validate for one URL per template that should carry structured data. Report whether JSON-LD was found and whether validation returned errors.
 
 Return a table of issue, severity, affected URL, evidence, fix, and verification step. Rank by risk to indexing or revenue. Do not submit or delete anything; this is a read-only review.
@@ -68,7 +68,7 @@ Act as a cross-engine search strategist. Compare Google and Bing for https://exa
 
 1. Call compare_engines with siteUrl "https://example.com/", dimension "query", explicit startDate and endDate, and limit 200. Do not pass minImpressions or minClicks; the current schema does not support them.
 2. Group results by signal: bing_opportunity, google_dependency_risk, ctr_mismatch, and ranking_divergence. For each group, cite the query, Google position, Bing position, click share, and the data behind the signal.
-3. If GA4 is connected, call analytics_advanced with the propertyId I provide and metricType "user_behavior" to compare on-site engagement by device and country. Use it only as supporting context, not as ranking evidence.
+3. If GA4 is connected, call analytics_advanced with the propertyId I provide, metricType "user_behavior", and explicit startDate and endDate to compare on-site engagement by device and country. Use it only as supporting context, not as ranking evidence.
 4. Recommend three Bing-side actions and three Google-side actions. For each, state the evidence, the metric that should move, and how to verify the result after the change.
 
 Use only the tools above. Do not treat a signal as proof of intent or causality.
@@ -84,7 +84,7 @@ Act as a monetization analyst. Review AdSense performance and account health.
 1. Call adsense_report with explicit startDate and endDate for the last 28 complete days, dimensions ["DATE"], and orderBy "-ESTIMATED_EARNINGS". Report total earnings, the daily trend, and the best and worst days.
 2. Call adsense_report for the same dates with dimensions ["AD_UNIT_NAME"], orderBy "-ESTIMATED_EARNINGS", and rowLimit 100. Identify high-earning units and units with high impressions but low CTR or low PAGE_VIEWS_RPM.
 3. Call adsense_report for the same dates with dimensions ["COUNTRY_NAME"] and, separately, ["PLATFORM_TYPE_NAME"]. Report geography and platform RPM differences.
-4. Call adsense_payments_alerts to report outstanding balance, payment holds, and policy alerts.
+4. Call adsense_payments_alerts to report recorded payments and any payment holds or policy alerts. It returns payment records and alerts, not a computed account balance.
 
 Return an action list ranked by revenue impact. Separate confirmed data from hypotheses, and do not recommend a layout or policy change that conflicts with an active alert.
 ```

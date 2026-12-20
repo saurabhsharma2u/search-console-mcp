@@ -13,7 +13,7 @@ description: "Search Console MCP is an open-source Model Context Protocol server
 
 | Capability | Primary tools | What you get |
 | --- | --- | --- |
-| Search performance | `analytics_query`, `analytics_compare`, `analytics_anomalies` | Google and Bing clicks, impressions, CTR, and position by query, page, country, device, or date |
+| Search performance | `analytics_query`, `analytics_compare`, `analytics_anomalies` | Google clicks, impressions, CTR, and position by query, page, country, device, search appearance, or date; Bing query-level stats plus site-level comparisons and anomalies |
 | SEO intelligence | `seo_audit`, `seo_keywords_research`, `schema_validate` | Striking-distance keywords, cannibalization, low-CTR pages, lost queries, brand splits, and structured-data validation |
 | Indexing and inspection | `inspection_inspect`, `indexing_submit`, `indexing_status` | URL inspection, Indexing API notifications, Bing URL submission, and IndexNow |
 | Site management | `sites_list`, `sites_manage`, `sitemaps_list`, `sitemaps_submit`, `sitemaps_delete` | Verified properties and sitemap status across search engines |
@@ -28,7 +28,7 @@ Site data lives in separate silos, and raw API rows force the model to do arithm
 
 - **Deterministic by design** — the server calculates metrics and rankings; the model interprets them. Learn more in [Data vs. Intelligence](/concepts/data-vs-intelligence).
 - **Multi-engine and multi-account** — connect Google, Bing, GA4, and AdSense accounts side by side and let the resolver pick the right credential per property. See [Multi-Account Support](/getting-started/multi-account).
-- **Local and private** — credentials stay on your machine, encrypted at rest, and API calls go directly from your device to Google and Microsoft. See [Trust and Security](/concepts/trust-and-security).
+- **Local and private** — credentials stay on your machine, OAuth tokens and config are encrypted at rest, and API calls go directly from your device to Google and Microsoft. See [Trust and Security](/concepts/trust-and-security).
 
 ## Quick start
 
@@ -100,4 +100,4 @@ Yes. Connect as many Google, Bing, GA4, and AdSense credentials as you need. Whe
 
 ### Where is my data stored?
 
-Only local configuration and credentials are stored on your machine; search performance data is fetched on demand from the platform APIs and is not sent to any developer-operated server. See the [Privacy Policy](/privacy-policy) and [Security](/security).
+Only local configuration, credentials, and a small update-check cache are stored on your machine; search performance data is fetched on demand from the platform APIs and is not sent to any developer-operated server. See the [Privacy Policy](/privacy-policy) and [Security](/security).

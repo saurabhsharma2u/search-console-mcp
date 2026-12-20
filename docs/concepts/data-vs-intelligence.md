@@ -83,7 +83,7 @@ Expected CTR by rounded position:
 | 8 | 1.5% |
 | 9–10 | 1% |
 
-A row is flagged when its actual CTR is below **60% of the benchmark**, above the minimum impressions threshold (default 500 on Google, 10 on Bing).
+A row is flagged when its actual CTR is below **60% of the benchmark**, subject to the minimum impressions threshold (default 500 on Google, where the check is strictly greater than the threshold; default 10 on Bing, where the check is greater than or equal to the threshold).
 
 ### Lost queries
 
@@ -100,12 +100,11 @@ The server splits the window into two equal halves (default 28 days total) and c
 
 ### Week-over-week health changes
 
-`site_health_check` compares the last 7 complete days against the prior 7 days. Warning thresholds:
+`site_health_check` compares the last 7 days ending 3 days ago with the prior 7 days (to account for Search Console data delay). Warning thresholds:
 
-- Clicks or impressions down **15%** → warning.
-- Clicks or impressions down **30%** → critical.
-- Average position worse by more than **3** positions → issue.
-- No traffic in the current period → critical.
+- **Google:** clicks or impressions down **15%** → warning; down **30%** → critical; average position worse by more than **3** positions → issue.
+- **Bing:** clicks down **15%** → warning; down **30%** → critical. Impressions and average position are not checked for week-over-week issues.
+- **Both engines:** no traffic in the current period → critical.
 
 ## Signals in cross-engine comparison
 

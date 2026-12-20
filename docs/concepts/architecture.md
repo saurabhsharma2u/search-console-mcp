@@ -117,7 +117,7 @@ A call to `analytics_query({ siteUrl, dimensions: ["query"], engine: "all" })`:
    - Bing: resolve site, fetch query performance stats.
 3. Each engine's result (or error) is returned under its own key.
 
-A call to `seo_audit({ type: "cannibalization" })` fetches Google rows with dimensions `["query", "page"]`, groups by query, computes conflict scores, sorts by impact, and returns only flagged queries — no raw 10,000-row dataset reaches the model.
+A call to `seo_audit({ type: "cannibalization", engine: "google" })` fetches Google rows with dimensions `["query", "page"]`, groups by query, computes conflict scores, sorts by impact, and returns only flagged queries — no raw 10,000-row dataset reaches the model. Without `engine`, `seo_audit` defaults to `"all"` and runs the Google and Bing analyses in parallel.
 
 ## Extending the server
 

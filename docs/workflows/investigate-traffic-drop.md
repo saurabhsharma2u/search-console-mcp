@@ -118,7 +118,7 @@ Each filter object is sent as a separate `AND` filter group. Google supports the
 
 ## Step 3: Attribute losses to pages and queries
 
-`seo_audit` with `type: "lost_queries"` returns query + page pairs where previous clicks were at least 5 and current clicks are zero or below 20% of the previous value, limited to 50 rows. Google audits use 28 days ending three days ago; Bing uses 28 days ending two days ago.
+`seo_audit` with `type: "lost_queries"` returns rows where previous clicks were at least 5 and current clicks are zero or below 20% of the previous value, limited to 50 rows. Google returns query + page pairs over 28 days ending three days ago; Bing returns query-level rows over 28 days ending two days ago.
 
 ```json
 {
@@ -175,7 +175,7 @@ Then check site-wide context:
 }
 ```
 
-`site_health_check` compares the last 7 days ending three days ago with the previous 7 days and reports issues. A clicks or impressions decline of 30% or more is critical; 15% or more is a warning. A position worsening of more than 3, a total loss of clicks and impressions, missing sitemaps, sitemap errors, and anomalies from the last 14 days (threshold 2.5) also surface. Omit `siteUrl` to check every verified property.
+`site_health_check` compares the last 7 days ending three days ago with the previous 7 days and reports issues. Both engines flag a clicks decline of 30% or more as critical or 15% or more as a warning, a total loss of clicks and impressions as critical, and missing sitemaps. Google also flags impression declines at the same thresholds, a position worsening of more than 3, sitemap errors or warnings, and drop anomalies from the last 14 days (threshold 2.5). Bing also flags crawl issues, recent crawl errors, and any anomalies from the last 14 days at the same threshold. Omit `siteUrl` to check every verified property.
 
 For Bing crawl diagnostics on a specific site, use `level: "crawl_issues"`. Without a `siteUrl`, that level falls through to the full check.
 
@@ -188,7 +188,7 @@ Where speed is a suspect — typically a mobile-only drop after a release — ru
 }
 ```
 
-`pagespeed_analyze` defaults to mobile and returns performance, accessibility, best-practices, and SEO scores plus Core Web Vitals (LCP, CLS, FCP, TTI, TBT, and first input delay derived from max-potential-fid) and CrUX loading experience. `cwvOnly: true` returns both mobile and desktop Core Web Vitals. The `category` argument is accepted but not forwarded. Without a `PAGESPEED_API_KEY`, the free API allows roughly 100 requests per day.
+`pagespeed_analyze` defaults to mobile and returns performance, accessibility, best-practices, and SEO scores plus Core Web Vitals (LCP, CLS, FCP, TTI, TBT, and first input delay derived from max-potential-fid) and CrUX loading experience. `cwvOnly: true` ignores `strategy` and returns the full analysis for both mobile and desktop. The `category` argument is accepted but not forwarded. Without a `PAGESPEED_API_KEY`, the free API allows roughly 100 requests per day.
 
 ## Step 5: Check whether the drop is engine-specific
 

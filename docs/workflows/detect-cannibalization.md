@@ -25,7 +25,7 @@ Keyword cannibalization is when two or more pages on the same site rank for the 
 }
 ```
 
-`seo_audit` runs Google and Bing in parallel and keys the result by engine. Each engine returns its flagged queries or an `error` object. Default lookbacks are 28 days ending three days ago on Google and two days ago on Bing.
+`seo_audit` runs Google and Bing in parallel and keys the result by engine. Each engine returns its flagged queries or an `error` object. Google's cannibalization audit uses 28 days ending three days ago. Bing's cannibalization audit calls Bing query-page stats without explicit date bounds, so the analyzed range is whatever Bing returns for that endpoint.
 
 Run a single engine when you want to isolate one index:
 
@@ -43,10 +43,10 @@ The thresholds are strict, and they differ slightly by engine.
 
 | Condition | Google | Bing |
 | --- | --- | --- |
-| Pages per query | At least 2 at position ≤ 20 | At least 2 query-page rows |
+| Pages per query | At least 2 rows at position ≤ 20 | At least 2 query-page rows |
 | Impressions per row | ≥ 50 | ≥ 50 |
 | Conflict rule | `clickShareConflict > 0.1` **or** second page has more than 20% of the top page's impressions | Same rule |
-| Result limit | Not separately capped in the docs | 30 |
+| Result limit | 30 | 30 |
 
 The conflict score measures how evenly clicks are distributed:
 

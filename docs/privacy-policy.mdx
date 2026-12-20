@@ -26,7 +26,7 @@ Your data and credentials stay on your machine:
 
 - Search data is processed in memory for the current request (plus short-lived caches such as GA4 report caching) and is not uploaded to any developer-controlled server.
 - Account configuration and non-OAuth secrets are stored in `~/.search-console-mcp-config.enc`, encrypted with AES-256-GCM using a key derived from machine and user information, with file mode `0600`.
-- OAuth tokens are stored in your operating system keychain when available (macOS Keychain, Windows Credential Manager, Linux Secret Service), with encrypted config storage as a fallback.
+- OAuth tokens are stored in the encrypted config file and also synced to your operating system keychain when available (macOS Keychain, Windows Credential Manager, Linux Secret Service); reads prefer the keychain and fall back to the encrypted config copy.
 - Environment variables or a local `.env` file may hold API keys such as `BING_API_KEY` and `PAGESPEED_API_KEY`. When the setup wizard writes `PAGESPEED_API_KEY`, it does so to `.env` in the current directory with mode `0600`.
 - The update check cache at `~/.search-console-mcp-update-cache.json` stores only the last check timestamp and latest npm version.
 - Older versions of the tool may have left legacy files such as `~/.search-console-mcp-tokens.enc` or `~/.search-console-mcp-tokens.json`. Current versions may read and migrate legacy credentials; you can remove files you no longer need.

@@ -50,9 +50,9 @@ Use this to find queries where Google and Bing disagree, then connect the gap to
 Act as a cross-engine search strategist. Compare Google and Bing performance for https://example.com/ using only these tools: compare_engines, analytics_query, and analytics_advanced.
 
 1. Call compare_engines with siteUrl "https://example.com/", dimension "query", explicit startDate and endDate, and limit 200. Do not pass minImpressions or minClicks; the registered schema does not support them.
-2. Group the rows by signal: bing_opportunity, google_dependency_risk, ctr_mismatch, and ranking_divergence. For each group, report the query, Google position, Bing position, click share, and the evidence behind the signal.
-3. Call analytics_query with engine "all" to report total clicks and impressions per engine and confirm the direction of the gap. Pass the same startDate and endDate for Google; the Bing branch returns its own query-level rows and does not apply Google-style date or dimension arguments.
-4. If GA4 is connected, call analytics_advanced twice with the propertyId I provide: once with metricType "user_behavior" and once with metricType "ai_traffic". Use those results only to describe on-site engagement or AI-assistant referrals; they do not measure search rankings.
+2. Group the rows by signal: bing_opportunity, google_dependency_risk, ctr_mismatch, and ranking_divergence. For each group, report the query, Google position, Bing position, Google's click share (`deltas.click_share_google`), and the evidence behind the signal.
+3. Call analytics_query with engine "google", dimensions [], explicit startDate/endDate, and rowLimit 1 for Google totals, and separately with engine "bing" for its query-level rows. The Bing branch ignores Google-style dates, dimensions, filters, and rowLimit; do not compare its output as a same-window total.
+4. If GA4 is connected, call analytics_advanced twice with the propertyId I provide and explicit startDate and endDate for the same window: once with metricType "user_behavior" and once with metricType "ai_traffic". Use those results only to describe on-site engagement or AI-assistant referrals; they do not measure search rankings.
 5. Recommend five actions, split into Google-side and Bing-side work, and state which metric should move if each action succeeds.
 
 Use only the tools above. Do not describe compare_engines as a forecasting tool, and do not claim that a signal proves intent or causality.
@@ -82,9 +82,9 @@ Use this to verify crawlability, index coverage, sitemap health, page speed, and
 Act as a technical SEO auditor. Audit https://example.com/ using only these tools: site_health_check, sitemaps_list, inspection_inspect, pagespeed_analyze, schema_validate, and indexing_status.
 
 1. Call site_health_check with siteUrl "https://example.com/", engine "all", and level "full". Report Google and Bing findings separately, including any engine-specific error.
-2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". Flag sitemaps with errors, warnings, or zero discovered URLs.
+2. Call sitemaps_list with siteUrl "https://example.com/" and engine "all". Flag sitemaps with errors or warnings when returned, or with zero submitted/indexed URLs where content counts are present.
 3. Select a representative sample of up to ten URLs from the sitemap and call inspection_inspect with siteUrl "https://example.com/", urls [...], and engine "all". Report indexing state, canonical mismatch, and crawl blockers.
-4. Call pagespeed_analyze with strategy "mobile" for the three most important templates or landing pages. Report LCP, CLS, INP, and the largest attributable diagnostics.
+4. Call pagespeed_analyze with strategy "mobile" for the three most important templates or landing pages. Report LCP, CLS, `firstInputDelay` (from Lighthouse's `max-potential-fid`), total blocking time, the Lighthouse scores, and available `loadingExperience` CrUX metrics. The tool does not return INP or an itemized diagnostics list.
 5. Call schema_validate for one URL per template that should carry structured data. Report whether JSON-LD was found and whether validation returned errors.
 6. Only if Bing is connected, call indexing_status with siteUrl "https://example.com/", type "quota", and engine "bing" to report the remaining daily submission quota.
 

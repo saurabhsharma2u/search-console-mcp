@@ -21,7 +21,7 @@ Errors are structured too. Multi-engine tools isolate failures per engine using 
 
 - The server runs as a local `stdio` child process started by your MCP client. There is no developer-operated backend, proxy, or telemetry service.
 - Google Search Console is read-only by default (`webmasters.readonly` plus `userinfo.email`). Write capabilities — Search Console site and sitemap management, and the Google Indexing API — are independent, explicit opt-ins.
-- Credentials are stored in the operating system keychain when available and otherwise in an encrypted, machine-bound config file with restricted permissions.
+- Credentials are stored in an encrypted, machine-bound config file with restricted permissions, and OAuth tokens are also synced to the operating system keychain when available.
 - Outbound requests go directly to the platform APIs needed for the requested tool call.
 
 ## Cross-engine and agent-first

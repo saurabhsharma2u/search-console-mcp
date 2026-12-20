@@ -7,7 +7,7 @@ Search Console MCP runs as a local `stdio` MCP server. You can launch it with `n
 
 ## Prerequisites
 
-1. **Node.js 18 or newer** (needed for the `npx` installation path).
+1. **Node.js 20.18.1 or newer** (needed for the `npx` installation path; dependencies require Node 20.18+).
 2. **At least one platform credential** — a Google Search Console property, Bing Webmaster Tools site, GA4 property, or AdSense publisher account. You can also connect accounts after installation.
 
 ## Step 1: Run the setup wizard

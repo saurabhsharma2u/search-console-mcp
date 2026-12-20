@@ -42,15 +42,23 @@ The most common substitutions:
 | `seo_brand_vs_nonbrand` | `seo_audit` with `type: "brand_vs_nonbrand"` and `brandKeywords` |
 | `seo_lost_queries` | `seo_audit` with `type: "lost_queries"` |
 | `seo_low_ctr_opportunities` | `seo_audit` with `type: "low_ctr"` |
-| `bing_striking_distance`, `bing_opportunity_finder`, `bing_low_ctr_opportunities`, `bing_seo_recommendations`, `bing_seo_cannibalization`, `bing_brand_analysis` | `seo_audit` with the matching `type` and `engine: "bing"` |
-| `bing_analytics_detect_anomalies`, `bing_analytics_drop_attribution`, `bing_analytics_compare_periods`, `bing_analytics_page_query` | `analytics_anomalies`, `analytics_compare`, or `analytics_query` with `engine: "bing"` |
+| `bing_striking_distance` | `seo_audit` with `type: "striking_distance"` and `engine: "bing"` |
+| `bing_opportunity_finder` | `seo_audit` with `type: "low_hanging_fruit"` and `engine: "bing"` |
+| `bing_low_ctr_opportunities` | `seo_audit` with `type: "low_ctr"` and `engine: "bing"` |
+| `bing_seo_recommendations` | `seo_audit` with `type: "recommendations"` and `engine: "bing"` |
+| `bing_seo_cannibalization` | `seo_audit` with `type: "cannibalization"` and `engine: "bing"` |
+| `bing_brand_analysis` | `seo_audit` with `type: "brand_vs_nonbrand"` and `engine: "bing"` |
+| `bing_analytics_detect_anomalies` | `analytics_anomalies` with `engine: "bing"` |
+| `bing_analytics_drop_attribution` | `analytics_compare` with `mode: "drop_attribution"` and `engine: "bing"` |
+| `bing_analytics_compare_periods` | `analytics_compare` with `mode: "period_over_period"` and `engine: "bing"` |
+| `bing_analytics_page_query` | `analytics_query` with `engine: "bing"` (returns query-level rows; dimensions are ignored) |
 | `analytics_time_series` | `analytics_query` with `dimensions: ["date"]` |
 | `analytics_compare_periods` | `analytics_compare` with `mode: "period_over_period"` |
 | `analytics_trends` | `analytics_compare` with `mode: "trends"` |
 | `analytics_drop_attribution` | `analytics_compare` with `mode: "drop_attribution"`; results are trend-only |
-| `analytics_realtime` | `analytics_advanced` with `metricType: "realtime"` |
-| `analytics_user_behavior` | `analytics_advanced` with `metricType: "user_behavior"` |
-| `analytics_conversion_funnel` | `analytics_advanced` with `metricType: "conversion_funnel"` |
+| `analytics_realtime` | `analytics_advanced` with `metricType: "realtime"` (dates ignored) |
+| `analytics_user_behavior` | `analytics_advanced` with `metricType: "user_behavior"` and explicit `startDate`/`endDate` |
+| `analytics_conversion_funnel` | `analytics_advanced` with `metricType: "conversion_funnel"` and explicit `startDate`/`endDate` |
 | `brand_analysis` | `seo_audit` with `type: "brand_vs_nonbrand"` plus `compare_engines` |
 | `opportunity_matrix` | `compare_engines` and `analytics_advanced` |
 | `traffic_health_check` | `analytics_query`, `analytics_advanced`, or `site_health_check` |
@@ -64,8 +72,8 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 ### `investigate_traffic_drop`
 
 - **Arguments:** `site_url?` (optional property URL; prompt falls back to "the active site"), `period?` (default `"last 28 days"`).
-- **Google steps:** `analytics_anomalies`; `analytics_time_series`; `analytics_drop_attribution`; two-period page comparison via `analytics_compare_periods`; `inspection_inspect` for the top three pages.
-- **Current mapping:** `analytics_time_series` → `analytics_query` with `dimensions: ["date"]`. `analytics_compare_periods` → `analytics_compare` with `mode: "period_over_period"`. `analytics_drop_attribution` → `analytics_compare` with `mode: "drop_attribution"`, but that mode returns trend rows only; it does not compute a device or country breakdown. Segment with `analytics_query` dimensions such as `device` or `country` instead.
+- **Google steps:** `analytics_anomalies`; `analytics_time_series`; `analytics_drop_attribution`; a two-period comparison via `analytics_compare_periods` that the prompt uses to fetch the top affected pages; `inspection_inspect` for the top three pages.
+- **Current mapping:** `analytics_time_series` → `analytics_query` with `dimensions: ["date"]`. `analytics_compare_periods` → `analytics_compare` with `mode: "period_over_period"`; that call returns period totals, not page rows, so use `analytics_query` with a page dimension or filter to identify affected pages. `analytics_drop_attribution` → `analytics_compare` with `mode: "drop_attribution"`, but that mode returns trend rows only; it does not compute a device or country breakdown. Segment with `analytics_query` dimensions such as `device` or `country` instead.
 - **Bing steps:** `bing_analytics_detect_anomalies` and `bing_analytics_drop_attribution`, both fallback aliases for `analytics_anomalies` / `analytics_compare` with `engine: "bing"`.
 - **GA4 steps:** `analytics_realtime` and `analytics_user_behavior` (map to `analytics_advanced` with `metricType: "realtime"` and `"user_behavior"`), then `traffic_health_check` when Google is also enabled. `traffic_health_check` is not a registered v2 tool; use `analytics_query` plus `analytics_advanced`, or `site_health_check` for a higher-level check.
 - **Synthesis:** start date, affected pages and devices, likely cause, and three recommended actions.
@@ -76,7 +84,7 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 - **Numeric handling:** `min_impressions` arrives as a string. Numeric strings are coerced with `parseInt`; anything non-numeric falls back to `1000`.
 - **Google steps:** `seo_striking_distance` with the threshold, `seo_low_hanging_fruit`, then `pagespeed_analyze` for the top five candidates.
 - **Current mapping:** `seo_striking_distance` → `seo_audit` with `type: "striking_distance"`; `seo_low_hanging_fruit` → `type: "low_hanging_fruit"`. Both are fallback aliases. Striking distance uses positions 8–15, limit 50. The `minImpressions` argument is accepted by the schema but not forwarded for `striking_distance`; use it with `low_hanging_fruit` or `low_ctr` when you need threshold filtering.
-- **Bing steps:** `bing_striking_distance` and `bing_opportunity_finder`, both fallback aliases for `seo_audit` with `engine: "bing"`.
+- **Bing steps:** `bing_striking_distance` and `bing_opportunity_finder` map to `seo_audit` with `type: "striking_distance"` and `type: "low_hanging_fruit"`, respectively, both with `engine: "bing"`. Both are fallback aliases.
 - **GA4 steps:** `page_analysis` and `analytics_pagespeed_correlation` are not registered v2 tools. Use `analytics_advanced` reports such as `user_behavior` or `ai_traffic`, and correlate PageSpeed results in the agent's analysis.
 - **Synthesis:** ranked list with page URL, current position, impressions, what to fix, and expected impact.
 
@@ -85,8 +93,8 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 - **Arguments:** `site_url?`, `brand_terms?` (comma-separated), `date_range?` (default `"last 90 days"`).
 - **Brand sanitization:** each term is trimmed and stripped to letters, digits, spaces, and hyphens, then joined with `|`. For example, `"Acme, Acme Pro!"` becomes the regex `(Acme|Acme Pro)`.
 - **Google steps:** `sites_list`; optional `seo_brand_vs_nonbrand`; `seo_cannibalization`; `seo_lost_queries`; `seo_low_ctr_opportunities`; `sitemaps_list`.
-- **Current mapping:** `seo_brand_vs_nonbrand` → `seo_audit` with `type: "brand_vs_nonbrand"` and `brandKeywords`; `seo_cannibalization` → `type: "cannibalization"`; `seo_lost_queries` → `type: "lost_queries"`; `seo_low_ctr_opportunities` → `type: "low_ctr"`. All are fallback aliases.
-- **Bing steps:** `bing_sites_health`, `bing_crawl_issues`, and `bing_seo_recommendations`. These map to `site_health_check` with `engine: "bing"`, `site_health_check` with `level: "crawl_issues"`, and `seo_audit` with `type: "recommendations"` and `engine: "bing"`.
+- **Current mapping:** `seo_brand_vs_nonbrand` → `seo_audit` with `type: "brand_vs_nonbrand"` and `brandKeywords`; `seo_cannibalization` → `type: "cannibalization"`; `seo_lost_queries` → `type: "lost_queries"`; `seo_low_ctr_opportunities` → `type: "low_ctr"`. All are fallback aliases. The emitted `regex '(...)'` is prompt text; the registered `seo_audit` schema has no `regex` parameter, so pass the terms as `brandKeywords` and let the handler build the case-insensitive regex.
+- **Bing steps:** `bing_sites_health`, `bing_crawl_issues`, and `bing_seo_recommendations`. These map to `site_health_check` with `engine: "bing"`, `site_health_check` with `level: "crawl_issues"` and `engine: "bing"` (the crawl branch ignores `engine` and returns only the top-level `bingCrawlIssues` and `bingCrawlStats` keys), and `seo_audit` with `type: "recommendations"` and `engine: "bing"`.
 - **GA4 steps:** `analytics_user_behavior` and `analytics_conversion_funnel` map to `analytics_advanced` with `metricType: "user_behavior"` and `"conversion_funnel"`. `analytics_traffic_sources` is not an available GA4 report type. `opportunity_matrix` is not registered; use `compare_engines` and `analytics_advanced` for a prioritized cross-platform view.
 - **Synthesis:** overall health score, top three wins, top three risks, and recommended priority order.
 
@@ -94,9 +102,9 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 
 - **Arguments:** `page_url` (required), `date_range?` (default `"last 28 days"`).
 - **Google steps:** `inspection_inspect`; `analytics_query` filtered to the page with query-level rows; `analytics_trends`; `pagespeed_analyze`; `schema_validate`.
-- **Current mapping:** `analytics_trends` → `analytics_compare` with `mode: "trends"`. A page-filtered `analytics_query` uses a `page` filter, for example `{ "dimension": "page", "operator": "equals", "expression": "https://example.com/page/" }`, with dimensions `["query"]` or `["page", "query"]`.
-- **Bing steps:** `bing_url_info` and `bing_analytics_page_query`. Map these to `inspection_inspect` with `engine: "bing"` and `analytics_query` with `engine: "bing"` and page/query dimensions; `compare_engines` with `dimension: "page"` also works for a normalized view.
-- **GA4 steps:** `analytics_page_performance` is not registered. Approximate page-level engagement with `analytics_advanced` `metricType: "ai_traffic"` landing-page output or a page-focused `analytics_query`; there is no generic page-performance `metricType`.
+- **Current mapping:** `analytics_trends` → `analytics_compare` with `mode: "trends"`. A page-filtered `analytics_query` uses a `page` filter, for example `{ "dimension": "page", "operator": "equals", "expression": "https://example.com/page/" }`, with dimensions `["query"]` or `["page", "query"]`. `analytics_compare` has no page parameter, so `mode: "trends"` returns site-wide query-level trends only; for a page-scoped trend, compare page-dimension rows from `analytics_query` across two windows.
+- **Bing steps:** `bing_url_info` and `bing_analytics_page_query`. Map these to `inspection_inspect` with `engine: "bing"` and `analytics_query` with `engine: "bing"`. The Bing branch of `analytics_query` ignores page/query dimensions and returns the site's query-level rows, so use `compare_engines` with `dimension: "page"` when you need normalized page-level metrics.
+- **GA4 steps:** `analytics_page_performance` is not registered, and there is no generic page-performance `metricType`. Use a page-focused `analytics_query` for GSC search performance on this page, or `analytics_advanced` with `metricType: "ai_traffic"` for AI-assistant referral landing-page engagement only.
 - **Synthesis:** whether the page is healthy and its biggest limiting factor among rankings, CTR, speed, and indexing.
 
 ### `platform_comparison`
@@ -118,7 +126,7 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 ### `executive_summary`
 
 - **Arguments:** `site_url?`, `brand_terms?`, `date_range?` (default `"last 28 days"`), `compare_to?` (default `"previous period"`).
-- **Google steps:** `analytics_compare_periods` → `analytics_compare` with `mode: "period_over_period"`; optional `seo_brand_vs_nonbrand` → `seo_audit` with `type: "brand_vs_nonbrand"`; `analytics_anomalies`.
+- **Google steps:** `analytics_compare_periods` → `analytics_compare` with `mode: "period_over_period"`; optional `seo_brand_vs_nonbrand` → `seo_audit` with `type: "brand_vs_nonbrand"` and `brandKeywords`; `analytics_anomalies`.
 - **Bing steps:** `bing_analytics_compare_periods` and `bing_analytics_detect_anomalies`, mapping to `analytics_compare` and `analytics_anomalies` with `engine: "bing"`.
 - **GA4 steps:** `analytics_user_behavior` maps to `analytics_advanced` with `metricType: "user_behavior"`. `analytics_traffic_sources` is not a registered report type.
 - **Synthesis:** one-paragraph narrative, three wins, three risks, five ranked actions, and one metric to watch.
@@ -135,12 +143,12 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 - **Arguments:** `date_range?` (default `"last 28 days"`).
 - **Disabled state:** when AdSense is not enabled, the prompt text says to configure it with `search-console-mcp setup --engine=adsense`.
 - **Steps:** `adsense_report` with `startDate` / `endDate` and `dimensions: ["DATE"]` for the daily trend; `adsense_report` with `dimensions: ["DOMAIN_NAME"]`; `adsense_payments_alerts`.
-- **Synthesis:** total earnings, best and worst days, top revenue domain, unpaid balance, and policy alerts.
+- **Synthesis:** total earnings, best and worst days, top revenue domain, payment records and alerts (the prompt text asks for an "unpaid balance"; `adsense_payments_alerts` returns recorded payments and alerts, not a computed balance).
 
 ### `adsense_monetization_audit`
 
 - **Arguments:** `date_range?` (default `"last 30 days"`).
-- **Steps:** `adsense_report` grouped by `AD_UNIT_NAME` and ordered by `-ESTIMATED_EARNINGS`; grouped by `PLATFORM_TYPE_NAME`; grouped by `COUNTRY_NAME`; then `adsense_payments_alerts`.
+- **Steps:** map the default `last 30 days` to `dateRange: "LAST_30_DAYS"` (or custom start/end dates). Call `adsense_report` grouped by `AD_UNIT_NAME` with `orderBy: "-ESTIMATED_EARNINGS"` (the prompt says `ESTIMATED_EARNINGS` descending); then grouped by `PLATFORM_TYPE_NAME` and by `COUNTRY_NAME`; then `adsense_payments_alerts`.
 - **Analysis focus:** ad units with high impressions but low CTR or low RPM are optimization candidates.
 - **Synthesis:** action list ranked by revenue impact, under-monetized platforms or geographies, and compliance risks.
 
@@ -166,7 +174,7 @@ Names such as `analytics_traffic_sources`, `analytics_organic_landing_pages`, `a
 
 - **Arguments:** `siteUrl?` (default `"the active site"`), `days?` (default `"30"`).
 - **Prompt text:** call `analytics_query` with `engine: "all"`, compare clicks, impressions, and average position for Google vs Bing, and highlight queries that perform significantly better on Bing.
-- **Recommended call:** `compare_engines` with `dimension: "query"` provides a normalized side-by-side matrix with signals. `analytics_query` with `engine: "all"` also works when you want raw per-engine rows.
+- **Recommended call:** `compare_engines` with `dimension: "query"` provides a normalized side-by-side matrix with signals. `analytics_query` with `engine: "all"` also returns raw per-engine rows, but pass explicit `startDate` and `endDate` for Google; Bing ignores date arguments and returns its own query-level rows.
 
 ## Invocation
 

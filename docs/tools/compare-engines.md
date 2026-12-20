@@ -17,15 +17,15 @@ description: "Compare Google Search Console and Bing Webmaster Tools query or pa
 | `startDate` | `YYYY-MM-DD` | Today − 28 days | Comparison window start |
 | `endDate` | `YYYY-MM-DD` | Today | Comparison window end |
 | `dimension` | `"query" \| "page"` | `"query"` | Only `query` and `page` are supported |
-| `limit` | number | Bing slices at `1000` | Optional result row limit |
+| `limit` | number | `1000` per engine when omitted | Optional result row limit; Bing slices after aggregation |
 
 The tool does not expose `minImpressions`, `minClicks`, `country`, or `device` parameters.
 
 ## Behavior
 
 - Both engines are fetched in parallel.
-- Missing properties or access errors for one engine produce empty data for that engine instead of failing the whole call: Google tolerates 403/forbidden/permission errors; Bing tolerates 403/forbidden/authentication/404 errors. Other errors are returned to the caller.
-- Google data comes from query analytics with `dimensions: [dimension]` and the optional limit.
+- API errors for one engine can produce empty data for that engine instead of failing the whole call, but only when the error message matches the adapter's tolerated patterns: Google matches `403`, `forbidden`, or `permission`; Bing matches `403`, `forbidden`, `Authentication`, or `404`. Other errors, including credential or resolution failures raised outside those API calls, propagate to the caller.
+- Google data comes from query analytics with `dimensions: [dimension]`; the optional `limit` becomes `rowLimit` (default `1000`, capped at `25000`).
 - Bing query or page stats are filtered by the supplied dates, aggregated per key, given impression-weighted average position, and normalized to a CTR ratio (`clicks / impressions`). The aggregated Bing rows are sorted by clicks descending and paginated using `limit` (default page size `1000`). For `dimension: "page"`, Bing page stats use the URL returned in Bing's `Query` field.
 - Keys present on only one engine are included with zero-valued stats for the missing engine.
 

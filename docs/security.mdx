@@ -33,13 +33,13 @@ Read-only access is the default. Write capabilities are independent and granted 
 | `gsc_write` | `https://www.googleapis.com/auth/webmasters` | Sitemap submit/delete and site add/delete |
 | `indexing` | `https://www.googleapis.com/auth/indexing` | Google Indexing API URL submissions |
 
-Before a write call, the server checks the persisted granted scopes for OAuth accounts; service accounts self-declare scopes per request. A missing grant produces a structured `MissingScopeError` naming the capability, required scope, and a resolution. In CLI runs the error can offer inline reauthorization and retry once.
+Google write calls that fail for insufficient scopes become a structured `MissingScopeError` naming the capability, required scope, and a resolution. For OAuth accounts the granted scopes are persisted with the account and used to report capabilities and filter inline reauthorization; service accounts self-declare scopes per request. In CLI runs the error can offer inline reauthorization and retry once.
 
 Google's Indexing API officially supports `JobPosting` and `BroadcastEvent` pages only; submissions for other page types may be ignored by Google even if accepted by the API. Not every tool is read-only: capabilities depend on the scopes you grant.
 
 ## Credential storage
 
-- **OAuth tokens:** stored in the OS keychain when available — macOS Keychain, Windows Credential Manager, or Linux Secret Service. When no keychain is available, they fall back to encrypted config storage.
+- **OAuth tokens:** saved in the encrypted config file and also synced to the OS keychain when available — macOS Keychain, Windows Credential Manager, or Linux Secret Service. On load, the server prefers the keychain copy and falls back to the encrypted config copy.
 - **Account configuration and non-OAuth secrets:** stored in `~/.search-console-mcp-config.enc`, encrypted with AES-256-GCM. The key is derived with `scrypt` from machine and user information and is not stored alongside the file. File permissions are `0600`. Because the key is machine-bound, the encrypted config cannot be copied to another machine and decrypted; for headless AdSense, use the explicit `adsense-export` / `adsense-import` transfer flow.
 - **Service account keys:** the JSON key file remains on disk at the path you provided. The server stores the path and checks readability, reporting an error if the file is missing.
 - **Legacy files:** older versions may have left `~/.search-console-mcp-tokens.enc` or `~/.search-console-mcp-tokens.json`. Current versions may read and migrate them; remove old files you no longer need.

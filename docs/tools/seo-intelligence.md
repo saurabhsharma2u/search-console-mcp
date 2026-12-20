@@ -35,9 +35,9 @@ The SEO intelligence tools turn raw search performance into prioritized findings
 | `quick_wins` | Page + query pairs in positions 11–20, impressions ≥ 100, limit 20, sorted by estimated `potentialClicks` | Maps to `findLowHangingFruit`: positions 5–20, default minimum 10 impressions (or supplied `minImpressions`), limit 50 |
 | `low_hanging_fruit` | Queries in positions 5–20, default impressions ≥ 100 (configurable), limit 50, sorted by `potentialClicks` | Queries in positions 5–20, default impressions ≥ 10 (configurable), limit 50, sorted by `potentialClicks` |
 | `striking_distance` | Query + page rows in positions 8–15, limit 50, sorted by impressions | Queries in positions 8–15, limit 50, sorted by impressions |
-| `cannibalization` | Queries with two or more pages at position ≤ 20, at least 50 impressions per row, and either `clickShareConflict > 0.1` or the second page has more than 20% of the top page's impressions | Queries with at least two query-page rows, each with impressions ≥ 50, same conflict rule; results limited to 30 |
+| `cannibalization` | Queries with two or more pages at position ≤ 20, at least 50 impressions per row, and either `clickShareConflict > 0.1` or the second page has more than 20% of the top page's impressions; results limited to 30 | Queries with at least two query-page rows, each with impressions ≥ 50, same conflict rule; results limited to 30 |
 | `lost_queries` | Query + page pairs where previous clicks ≥ 5 and current clicks are zero or below 20% of previous; limit 50 | Queries where previous clicks ≥ 5 and current clicks are zero or below 20% of previous; limit 50 |
-| `low_ctr` | Position ≤ 10, impressions above the minimum (default 500, strict `>`), and CTR below 60% of the position benchmark; limit 50 | Position ≤ 10, impressions above the minimum (default 10, strict `>`), and CTR below 60% of the benchmark; limit 50 |
+| `low_ctr` | Position ≤ 10, impressions above the minimum (default 500, strict `>`), and CTR below 60% of the position benchmark; limit 50 | Position ≤ 10, impressions at or above the minimum (default 10, `>=`), and CTR below 60% of the benchmark; limit 50 |
 | `brand_vs_nonbrand` | Splits query rows into `Brand` and `Non-Brand` aggregates using `brandKeywords` | Same split over Bing query stats |
 
 ### How potential clicks and conflict scores are calculated
@@ -79,9 +79,9 @@ A row is flagged only when actual CTR is below **60% of the benchmark**. Positio
 
 ### Lookback windows
 
-- Google audits default to 28 days ending three days ago.
-- Bing audits default to 28 days ending two days ago.
-- `lost_queries` compares two equal periods over that window.
+- Google audits default to 28 days ending three days ago. This applies to every Google audit type, including `recommendations`, `lost_queries` (two equal periods), and `brand_vs_nonbrand`.
+- Bing `recommendations` fetches 28 days ending two days ago; `lost_queries` compares two 28-day periods ending two days ago; `brand_vs_nonbrand` uses 28 days ending two days ago.
+- Other Bing audit types (`quick_wins`, `low_hanging_fruit`, `striking_distance`, `low_ctr`, and `cannibalization`) call Bing's query or query-page stats without explicit date bounds, so the rows analyzed are whatever range Bing returns for those endpoints.
 - Brand analysis uses query-level data; if no `brandKeywords` are supplied, the regex defaults to `brand`.
 
 ### Examples

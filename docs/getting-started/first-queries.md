@@ -31,7 +31,7 @@ The agent calls `analytics_compare` with `mode: "period_over_period"`. With no d
 
 > "Find quick win opportunities for https://example.com."
 
-The agent calls `seo_audit` with `type: "quick_wins"` (positions 11–20) or `type: "striking_distance"` (positions 8–15). For a broader list:
+The agent calls `seo_audit` with `type: "quick_wins"` or `type: "striking_distance"`. `seo_audit` checks Google and Bing by default (`engine: "all"`): Google `quick_wins` uses positions 11–20 with at least 100 impressions, while Bing maps `quick_wins` to low-hanging fruit (positions 5–20, default minimum 10 impressions). `striking_distance` uses positions 8–15 on both engines. For a broader list:
 
 | Prompt | Tool call |
 | --- | --- |
@@ -61,7 +61,7 @@ The agent calls `inspection_inspect` with the `siteUrl` and a `urls` array. Goog
 
 > "Submit https://example.com/blog/post to Google and Bing."
 
-The agent calls `indexing_submit` with `siteUrl`, `urls: [...]`, and `engine: "all"` when both engines are wanted. `engine` defaults to `"google"`, and `method` defaults to `"standard"` (Google Indexing API plus Bing URL Submission API). To use IndexNow instead, call `method: "index_now"` with a verified `host` and `key`; IndexNow ignores `engine` and `siteUrl`.
+The agent calls `indexing_submit` with `siteUrl`, `urls: [...]`, and `engine: "all"` when both engines are wanted. `engine` defaults to `"google"`, and `method` defaults to `"standard"` (Google Indexing API and/or Bing URL Submission API, depending on `engine`). To use IndexNow instead, call `method: "index_now"` with a verified `host` and `key`; IndexNow ignores `engine` and `siteUrl`.
 
 ## Step 6: Correlate search and on-site behavior
 
@@ -77,7 +77,7 @@ If you connected AdSense:
 
 > "Show my estimated earnings and page RPM for the last 30 days by country, sorted by earnings."
 
-The agent calls `adsense_report` with `dateRange: "LAST_30_DAYS"`, `dimensions: ["COUNTRY_NAME"]`, and `orderBy: "-ESTIMATED_EARNINGS"`. It can check `adsense_payments_alerts` for unpaid balances and policy alerts.
+The agent calls `adsense_report` with `dateRange: "LAST_30_DAYS"`, `dimensions: ["COUNTRY_NAME"]`, and `orderBy: "-ESTIMATED_EARNINGS"`. It can check `adsense_payments_alerts` for payment records and account alerts such as policy issues or payment holds.
 
 ## Step 8: Compare Google and Bing
 

@@ -66,7 +66,7 @@ To raise the bar on volume for a large site, use `low_hanging_fruit` with an exp
 }
 ```
 
-Results are keyed by `google` and `bing`. Each engine returns an array, an empty array when nothing clears the thresholds, or an `error` object if that engine fails. Default lookbacks are 28 days ending three days ago on Google and two days ago on Bing.
+Results are keyed by `google` and `bing`. Each engine returns an array, an empty array when nothing clears the thresholds, or an `error` object if that engine fails. Google audits use 28 days ending three days ago. Bing's `quick_wins` and `low_hanging_fruit` call Bing query stats without explicit date bounds, so the analyzed range is whatever Bing returns for those endpoints.
 
 ## Step 3: Read `potentialClicks` correctly
 
@@ -106,7 +106,7 @@ An audit row is a lead, not a decision. Check four things before assigning work.
    }
    ```
 
-   `pagespeed_analyze` defaults to mobile and returns Lighthouse scores plus Core Web Vitals and CrUX data. `cwvOnly: true` returns both mobile and desktop results. The free API allows roughly 100 requests per day; set `PAGESPEED_API_KEY` for 25,000.
+   `pagespeed_analyze` defaults to mobile and returns Lighthouse scores plus Core Web Vitals and CrUX data. `cwvOnly: true` returns the full analysis for both mobile and desktop. The free API allows roughly 100 requests per day; set `PAGESPEED_API_KEY` for 25,000.
 
 4. **CTR versus position.** Pull the page + query row to see whether the click-through rate is already weak for its position:
 

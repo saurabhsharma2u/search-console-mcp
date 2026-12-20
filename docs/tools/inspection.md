@@ -24,7 +24,7 @@ These tools cover two technical SEO tasks: checking whether specific URLs are in
 
 - **Google:** Uses the single URL inspection call for one URL and runs batch-style concurrent inspections (concurrency 5) for multiple URLs. For batches, each item is `{ url, result? }` or `{ url, error }`, so one failed URL does not discard the others.
 - **Bing:** Loops through the URLs sequentially and calls Bing's URL info endpoint for each. A single URL returns one Bing URL info object; multiple URLs return an array. Because the loop is not individually wrapped, a Bing failure is isolated at the engine level as `{ error }` under `bing`.
-- The response object is keyed by engine (`google`, `bing`). For example, with multiple URLs the Google key contains an array of per-URL results, while Bing contains an array of URL info objects.
+- The response object is keyed by active engine (`google`, `bing`). For example, with multiple URLs the Google key contains an array of per-URL results, while Bing contains an array of URL info objects.
 
 <Note>
   The tool schema and current handler do not impose a fixed ten-URL limit. Platform quotas still apply to the underlying Google URL Inspection and Bing APIs, so large batches may hit per-property or per-day limits.
