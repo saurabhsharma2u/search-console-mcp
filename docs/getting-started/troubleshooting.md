@@ -100,7 +100,7 @@ If you use a service account, verify the service account was added as a Search C
 
 ## Service account key file is missing
 
-`setup --status` shows `"keyFileMissing": true`, or the setup menu displays **⚠ <integration> · key file missing** (for example, **⚠ Google Search Console · key file missing**). The account's `serviceAccountPath` points to a file that was moved or deleted.
+`setup --status` shows `"keyFileMissing": true`, or the setup menu displays **⚠ &lt;integration&gt; · key file missing** (for example, **⚠ Google Search Console · key file missing**). The account's `serviceAccountPath` points to a file that was moved or deleted.
 
 - Restore the JSON key at the expected path, or
 - Re-run `npx search-console-mcp setup --engine=google` (or `--engine=ga4`) and provide the new key path.
