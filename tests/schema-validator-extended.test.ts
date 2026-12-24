@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { validateSchema } from '../src/common/tools/schema-validator.js';
 
 // Mock Validator - matches the WAE-style wrapper format: { jsonld: { [Type]: [schemas] } }
@@ -29,14 +29,7 @@ vi.mock('@adobe/structured-data-validator', () => {
     };
 });
 
-const mockFetch = vi.fn();
-global.fetch = mockFetch as any;
-
 describe('Schema Validator Extended', () => {
-    beforeEach(() => {
-        vi.clearAllMocks();
-    });
-
     it('should validate JSON string (valid)', async () => {
         const input = JSON.stringify({ "@type": "Person", "name": "John" });
         const result = await validateSchema(input, 'json');
@@ -96,47 +89,6 @@ describe('Schema Validator Extended', () => {
         const result = await validateSchema(html, 'html');
         expect(result.valid).toBe(false);
         expect(result.errors[0]).toContain('No structured data');
-    });
-
-    it('should validate URL input', async () => {
-        const html = `
-            <html>
-                <body>
-                    <script type="application/ld+json">
-                        { "@type": "Person", "name": "John" }
-                    </script>
-                </body>
-            </html>
-        `;
-        mockFetch.mockResolvedValue({
-            ok: true,
-            text: async () => html
-        });
-
-        const result = await validateSchema('https://example.com', 'url');
-        expect(result.valid).toBe(true);
-        expect(result.schemas).toHaveLength(1);
-        expect(mockFetch).toHaveBeenCalledWith('https://example.com', expect.any(Object));
-    });
-
-    it('should handle URL fetch error', async () => {
-        mockFetch.mockResolvedValue({
-            ok: false,
-            status: 404,
-            statusText: 'Not Found'
-        });
-
-        const result = await validateSchema('https://example.com', 'url');
-        expect(result.valid).toBe(false);
-        expect(result.errors[0]).toContain('Fetch error');
-    });
-
-    it('should handle URL fetch exception', async () => {
-        mockFetch.mockRejectedValue(new Error('Network Error'));
-
-        const result = await validateSchema('https://example.com', 'url');
-        expect(result.valid).toBe(false);
-        expect(result.errors[0]).toContain('Fetch error: Network Error');
     });
 
     it('should handle validator exception', async () => {

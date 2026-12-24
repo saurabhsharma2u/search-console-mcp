@@ -2,6 +2,7 @@
 import Validator from '@adobe/structured-data-validator';
 import * as cheerio from 'cheerio';
 import { resolveFullWebUrl } from '../auth/resolver.js';
+import { fetchPublicHtml } from '../http/fetch-public-html.js';
 
 /**
  * Result of a structured data (schema) validation check.
@@ -33,13 +34,7 @@ export async function validateSchema(
         if (type === 'url') {
             try {
                 const fullUrl = resolveFullWebUrl(input);
-                const response = await fetch(fullUrl, {
-                    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; SearchConsoleMCP/2.0)' }
-                });
-                if (!response.ok) {
-                    throw new Error(`Failed to fetch URL: ${response.status} ${response.statusText}`);
-                }
-                const html = await response.text();
+                const html = await fetchPublicHtml(fullUrl);
                 schemas = extractSchemas(html);
             } catch (e: any) {
                 return { valid: false, errors: [`Fetch error: ${e.message}`], schemas: [] };
