@@ -1,4 +1,3 @@
-
 # Security Policy
 
 ## Supported Versions
@@ -11,20 +10,25 @@ Older versions may not receive patches. Users are encouraged to upgrade to the l
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability, please do not open a public GitHub issue.
+Please [report a vulnerability privately on GitHub](https://github.com/saurabhsharma2u/search-console-mcp/security/advisories/new). If you cannot use GitHub, email [saurabhsharma2u@gmail.com](mailto:saurabhsharma2u@gmail.com).
 
-Instead, report it privately:
+Please keep reports out of public issues, discussions and pull requests. Include the following details where available.
 
-Email: saurabhsharma2u@gmail.com
+- Affected version, installation method and operating system
+- A description of the issue and its potential impact
+- Steps to reproduce using test data, including expected and actual behavior
+- Suggested mitigations or fixes
+- Whether you would like public credit and which name or handle to use
 
-Please include:
+Remove credentials, OAuth tokens, API keys and private site data from examples, logs and screenshots.
 
-- A clear description of the issue
-- Steps to reproduce
-- Potential impact
-- Any suggested mitigation (if known)
+We aim to acknowledge reports within 72 hours. Please coordinate public disclosure with us so users can install a fix or apply a mitigation.
 
-You will receive acknowledgment within a reasonable timeframe.
+### How we handle reports
+
+We investigate reports privately and share updates with the reporter. For confirmed vulnerabilities, we prioritize releasing and verifying a fix. We then publish upgrade instructions and relevant mitigations in a [security advisory](https://github.com/saurabhsharma2u/search-console-mcp/security/advisories). We may request a CVE in parallel.
+
+We credit reporters with their permission. Reporting a vulnerability does not guarantee a monetary reward.
 
 ---
 
@@ -71,20 +75,20 @@ Search Console MCP:
 
 - Does not operate a backend server or telemetry collector
 - Does not transmit user data or Search Console insights to the developer
-- All API communication occurs directly over HTTPS between the user’s machine and search engine APIs.
+- Search engine API requests go directly from the user’s machine to the provider over HTTPS.
 
 ---
 
 ### 4. Outbound Network & API Transparency (Socket.dev Disclosure)
 
-Search Console MCP makes direct outbound HTTPS requests using native `fetch` (`globalThis.fetch`) exclusively to official endpoints. We maintain a zero-middleman architecture:
+Search Console MCP contacts service providers directly. URL-based schema validation also requests the specified page and may follow redirects.
 
 | Component | Target Destination Domain | Purpose |
 | :--- | :--- | :--- |
 | **Google Search Console & GA4** | `*.googleapis.com`, `oauth2.googleapis.com` | Fetching Search Console analytics, URL inspection, & GA4 performance data |
 | **Bing Webmaster Tools** | `www.bing.com` | Querying Bing keyword stats, site health checks, & crawl issues |
 | **IndexNow Submissions** | `api.indexnow.org` | Direct notification of updated URLs to search engines |
-| **Structured Data Validation** | `validator.schema.org` | Validating JSON-LD schema syntax |
+| **Structured Data Validation** | User-supplied HTTP or HTTPS URLs and redirect destinations | Retrieve HTML for local structured data validation |
 | **Update Checker** | `registry.npmjs.org` | Checking for package version updates (results cached locally for 24h) |
 
 ---
@@ -123,15 +127,3 @@ Upon revocation:
 - Further API access will fail
 
 Users may also run logout commands to remove locally stored credentials.
-
----
-
-## Responsible Disclosure
-
-We appreciate responsible disclosure and will make reasonable efforts to:
-
-- Investigate reported issues
-- Patch confirmed vulnerabilities
-- Credit reporters (if desired)
-
-Security is a priority, especially around OAuth and credential handling.
