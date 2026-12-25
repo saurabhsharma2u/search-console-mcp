@@ -20,11 +20,18 @@ Stop exporting CSVs. Start asking your AI agent questions about your site's traf
 
 ---
 
-## ⚡ What's New in v2.1.5
+## ⚡ What's New in v2.1.6
+
+* 🛡️ **SSRF protection for `schema_validate` (`GHSA-phc9-w4pf-vp53`)**: Fetching webpage URLs now goes through a shared `fetchPublicHtml()` utility (`src/common/http/fetch-public-html.ts` + `src/common/security/ip-address.ts`) that allows only `http:`/`https:`, blocks loopback, private, link-local, metadata, NAT64, IPv4-mapped, zone-scoped, and reserved IP ranges via `net.BlockList` + IPv6 allowlisting, pins the validated IP on each socket connection (`agent: false`) to prevent DNS rebinding, manually validates every redirect hop (max 5), enforces a 10s total deadline and 5 MB response cap, and sanitizes fetch errors. *Thanks to [erangeps](https://github.com/erangeps) for the responsible disclosure.*
+
+<details>
+<summary><strong>What's New in v2.1.5</strong></summary>
 
 * 🤖 **Official Google Generative AI API (`scope: "generativeAi"`)**: `genai_query_insights` and `analytics_query` now query Google Search Console's official `scope: "generativeAi"` endpoint (AI Overviews, AI Mode, and Discover AI; data from May 18, 2026) to return exact `clicks`, `impressions`, `ctr`, and `topPages` alongside heuristic query-level detection (since Google's `generativeAi` scope omits `query` and `position`). Bing retains the custom heuristic detector as Bing Webmaster Tools does not yet expose a public AI Performance API.
 * 🔍 **`analytics_query` `type` & `scope` support**: Added `type` (`"web"`, `"webMultimodal"`, `"discover"`, `"image"`, `"video"`, `"news"`, `"googleNews"`) and `scope` (`"overall" | "generativeAi"`) parameters to `analytics_query`.
 * 📊 **GA4 AI Assistant Referral Traffic (`analytics_advanced`)**: Added `metricType: "ai_traffic"` to `analytics_advanced`, reporting post-click sessions, active users, engagement rate, and conversions from AI assistants (`chatgpt.com`, `perplexity.ai`, `claude.ai`, `gemini.google.com`, `copilot.microsoft.com`, etc.) and their top landing pages.
+
+</details>
 
 <details>
 <summary><strong>What's New in v2.1.4</strong></summary>
